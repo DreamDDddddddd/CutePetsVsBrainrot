@@ -19,7 +19,7 @@ local function getStore(): any
 	end
 	storeKnown = true
 	local ok, result = pcall(function()
-		return DataStoreService:GetDataStore("HeroFuseDefense_Profile_v1")
+		return DataStoreService:GetDataStore("CutePetsVsBrainrot_Profile_v1")
 	end)
 	if ok then
 		store = result

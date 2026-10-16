@@ -53,7 +53,7 @@ function MarketplaceStub.attach(deps: any)
 				return
 			end
 			MarketplaceStub.grantVip(profile, product)
-			player:SetAttribute("HeroFuseVip", true)
+			player:SetAttribute("CutePetsVsBrainrotVip", true)
 			player:SetAttribute("ChatTag", product.grants.chat_tag)
 			deps.push(player)
 			deps.analytics("vip_purchased", passId)
@@ -73,7 +73,7 @@ function MarketplaceStub.syncOwnership(player: any, profile: any, deps: any)
 	local passId = product.roblox_gamepass_id
 	if passId == 0 or deps.flags.MVP_VIP ~= true then
 		if profile.vip == true then
-			player:SetAttribute("HeroFuseVip", true)
+			player:SetAttribute("CutePetsVsBrainrotVip", true)
 			player:SetAttribute("ChatTag", product.grants.chat_tag)
 		end
 		return
@@ -84,7 +84,7 @@ function MarketplaceStub.syncOwnership(player: any, profile: any, deps: any)
 		end)
 		if ok and owns == true then
 			MarketplaceStub.grantVip(profile, product)
-			player:SetAttribute("HeroFuseVip", true)
+			player:SetAttribute("CutePetsVsBrainrotVip", true)
 			player:SetAttribute("ChatTag", product.grants.chat_tag)
 			deps.push(player)
 		end

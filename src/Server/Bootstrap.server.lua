@@ -15,7 +15,7 @@ local WaveRunner = require(script.Parent.WaveRunner)
 
 local report = ValidateConfig.check(bundle)
 if not report.ok then
-	error("[HeroFuseDefense] config invalid\n" .. table.concat(report.errors, "\n"))
+	error("[CutePetsVsBrainrot] config invalid\n" .. table.concat(report.errors, "\n"))
 end
 
 local playable = 0
@@ -25,7 +25,7 @@ for _, pet in bundle.pets.list do
 	end
 end
 print(string.format(
-	"[HeroFuseDefense] config ok — %d pet slots, %d playable, map_01 x%d",
+	"[CutePetsVsBrainrot] config ok — %d pet slots, %d playable, map_01 x%d",
 	#bundle.pets.list,
 	playable,
 	#bundle.waves.byId.map_01.waves
@@ -72,7 +72,7 @@ local function dressSign()
 		label.Font = Enum.Font.GothamBold
 		label.TextColor3 = Color3.fromRGB(244, 239, 230)
 		label.TextScaled = true
-		label.Text = "Hero Fuse Defense\n英雄融合防守"
+		label.Text = "Cute Pets vs Brainrot"
 		label.Parent = gui
 	end
 end

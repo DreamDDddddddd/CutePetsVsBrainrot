@@ -91,10 +91,18 @@ function EggService.hatch(profile: any, poolId: string, ctx: any): any
 		return { ok = false, reason = "no_quality" }
 	end
 
+	local function poolWeight(elementId: string): number
+		local tableWeights = pool.element_weights
+		if tableWeights == nil or tableWeights[elementId] == nil then
+			return 1
+		end
+		return tableWeights[elementId]
+	end
+
 	local enabledElements = {}
 	for _, element in ctx.elements.list do
 		if Gate.row(flags, element) then
-			local weight = EggService.elementWeight(1, element.id, flags, ctx.worldEvent)
+			local weight = EggService.elementWeight(poolWeight(element.id), element.id, flags, ctx.worldEvent)
 			if weight > 0 then
 				table.insert(enabledElements, { id = element.id, weight = weight })
 			end
@@ -108,7 +116,10 @@ function EggService.hatch(profile: any, poolId: string, ctx: any): any
 	local defaultRow = ctx.elements.byId[elementId]
 	local bias = pool.element_bias_to_default or 0
 	local biasRoll = ctx.rng()
-	local usedDefault = defaultRow ~= nil and Gate.row(flags, defaultRow) and biasRoll < bias
+	local usedDefault = defaultRow ~= nil
+		and Gate.row(flags, defaultRow)
+		and poolWeight(elementId) > 0
+		and biasRoll < bias
 	if not usedDefault then
 		local rolled = Roll.weighted(ctx.rng, enabledElements, function(row)
 			return row.weight

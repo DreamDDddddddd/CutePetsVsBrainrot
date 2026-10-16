@@ -5,7 +5,7 @@
 local Analytics = {}
 
 function Analytics.track(eventName: string, detail: any)
-	print(string.format("[HeroFuseDefense] %s %s", eventName, tostring(detail)))
+	print(string.format("[CutePetsVsBrainrot] %s %s", eventName, tostring(detail)))
 end
 
 return Analytics

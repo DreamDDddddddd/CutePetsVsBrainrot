@@ -460,7 +460,7 @@ function WaveRunner.start(player: Player, profile: any, deps: any): (boolean, st
 		end
 		sessions[player] = nil
 		if not ok then
-			warn("[HeroFuseDefense] match failed ", err)
+			warn("[CutePetsVsBrainrot] match failed ", err)
 			deps.log("战斗中断了。")
 		end
 		if player.Parent then

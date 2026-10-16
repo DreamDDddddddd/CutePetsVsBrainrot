@@ -36,7 +36,7 @@ local function pad(parent: Instance, px: number)
 end
 
 local gui = Instance.new("ScreenGui")
-gui.Name = "HeroFuseHUD"
+gui.Name = "CutePetsVsBrainrotHUD"
 gui.ResetOnSpawn = false
 gui.IgnoreGuiInset = true
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -61,7 +61,7 @@ topText.Font = Enum.Font.GothamBold
 topText.TextSize = 18
 topText.TextXAlignment = Enum.TextXAlignment.Left
 topText.TextColor3 = CREAM
-topText.Text = "Hero Fuse Defense"
+topText.Text = "Cute Pets vs Brainrot"
 topText.Parent = top
 
 local hint = Instance.new("TextLabel")
@@ -354,7 +354,7 @@ local function render()
 		return
 	end
 	local vip = if state.vip then "  ·  VIP" else ""
-	topText.Text = string.format("金币 %d    蛋币 %d    保底 %d/%d%s", state.coins, state.eggTokens, state.pity.pulls, state.pity.ceiling, vip)
+	topText.Text = string.format("Cute Pets vs Brainrot    金币 %d    蛋币 %d    保底 %d/%d%s", state.coins, state.eggTokens, state.pity.pulls, state.pity.ceiling, vip)
 	hint.Text = state.hint or ""
 	studioHost.Visible = state.studio == true
 

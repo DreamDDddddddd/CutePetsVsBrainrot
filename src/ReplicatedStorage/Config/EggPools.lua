@@ -8,6 +8,15 @@ local starter = {
 	display_name_en = "Starter Egg",
 	cost = { currency = "egg_token", amount = 10 },
 	element_bias_to_default = 0.55,
+	-- Daily pool. Light/Dark stay in the element table as rare, weight 0 here.
+	element_weights = {
+		fire = 1,
+		water = 1,
+		grass = 1,
+		electric = 1,
+		light = 0,
+		dark = 0,
+	},
 	allows_event_qualities = false,
 	pity = {
 		rare_plus_start = 50,

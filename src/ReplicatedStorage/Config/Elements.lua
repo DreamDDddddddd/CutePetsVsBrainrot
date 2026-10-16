@@ -1,7 +1,7 @@
 --!strict
--- Scheme B: fire / water / grass / electric are the main ring.
+-- Primary ring: fire / water / grass / electric.
 -- Cycle: fire → grass → electric → water → fire.
--- Light and dark stay in the table for rare qualities later.
+-- Light and dark are rare. The daily egg pool sets their weight to 0.
 -- Chaos is an unused id so "no element" does not get bolted on as a boolean.
 
 local list = {

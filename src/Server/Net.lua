@@ -358,7 +358,7 @@ function Net.attach(deps: any)
 		end
 		local ok, reason = MarketplaceStub.devGrant(profile, bundle.products.byId.vip, studio, bundle.flags)
 		if ok then
-			player:SetAttribute("HeroFuseVip", true)
+			player:SetAttribute("CutePetsVsBrainrotVip", true)
 			player:SetAttribute("ChatTag", bundle.products.byId.vip.grants.chat_tag)
 			ProfileFactory.pushLog(profile, "工作室：已挂上 VIP（Gamepass ID 仍是 0 就还没正式接线）。")
 		else
