@@ -1,0 +1,4 @@
+# Rokit is the maintained successor to Aftman.
+# Install: https://github.com/rojo-rbx/rokit  then `rokit install`
+[tools]
+rojo = "rojo-rbx/rojo@7.7.1"

@@ -1,0 +1,9 @@
+build/
+sourcemap.json
+*.rbxl
+*.rbxlx
+wally_packages/
+Packages/
+DevPackages/
+ServerPackages/
+.DS_Store

@@ -1,0 +1,111 @@
+--!strict
+-- Gems. slot is the socket (head / body / claw). morph_id empty means a numeric or mechanism stone.
+-- exclusive_with lists morph ids that cannot be socketed together.
+
+local list = {
+	{
+		id = "gem_atk_white",
+		display_name = "白晶·锋芒",
+		slot = "body",
+		quality = "White",
+		tags = { "numeric" },
+		stats = { atk_percent = 0.08 },
+		morph_id = nil,
+		exclusive_with = {},
+		craft_cost = { { id = "mat_shard", count = 3 } },
+		enabled = true,
+		flag = "MVP_GEMS",
+	},
+	{
+		id = "gem_haste_green",
+		display_name = "绿晶·轻爪",
+		slot = "head",
+		quality = "Green",
+		tags = { "numeric" },
+		stats = { cooldown_mult = 0.9 },
+		morph_id = nil,
+		exclusive_with = {},
+		craft_cost = { { id = "mat_shard", count = 5 } },
+		enabled = true,
+		flag = "MVP_GEMS",
+	},
+	{
+		id = "gem_burn_blue",
+		display_name = "蓝晶·余烬",
+		slot = "body",
+		quality = "Blue",
+		tags = { "mechanism", "burn" },
+		stats = { burn_flat = 3 },
+		morph_id = nil,
+		exclusive_with = {},
+		craft_cost = { { id = "mat_shard", count = 6 } },
+		enabled = true,
+		flag = "MVP_GEMS",
+	},
+	{
+		id = "gem_morph_split",
+		display_name = "形态石·散射",
+		slot = "claw",
+		quality = "Blue",
+		tags = { "morph" },
+		stats = {},
+		morph_id = "morph_split",
+		exclusive_with = { "morph_bounce", "morph_pierce", "morph_boomerang" },
+		craft_cost = { { id = "mat_shard", count = 8 } },
+		enabled = true,
+		flag = "MVP_GEM_MORPHS",
+	},
+	{
+		id = "gem_morph_bounce",
+		display_name = "形态石·弹跳",
+		slot = "claw",
+		quality = "Blue",
+		tags = { "morph" },
+		stats = {},
+		morph_id = "morph_bounce",
+		exclusive_with = { "morph_split", "morph_pierce", "morph_boomerang" },
+		craft_cost = { { id = "mat_shard", count = 8 } },
+		enabled = true,
+		flag = "MVP_GEM_MORPHS",
+	},
+	{
+		id = "gem_morph_pierce",
+		display_name = "形态石·贯穿",
+		slot = "claw",
+		quality = "Purple",
+		tags = { "morph" },
+		stats = {},
+		morph_id = "morph_pierce",
+		exclusive_with = { "morph_split", "morph_bounce", "morph_boomerang" },
+		craft_cost = { { id = "mat_shard", count = 12 } },
+		enabled = false,
+		flag = "MVP_GEM_MORPHS",
+		reserved = true,
+	},
+	{
+		id = "gem_boss_orange",
+		display_name = "橙晶·首领",
+		slot = "head",
+		quality = "Orange",
+		tags = { "condition", "boss" },
+		stats = { atk_percent = 0.15 },
+		morph_id = nil,
+		exclusive_with = {},
+		craft_cost = { { id = "mat_shard", count = 16 } },
+		enabled = false,
+		reserved = true,
+		notes = "condition stone, not in the MVP craft list",
+	},
+}
+
+local byId = {}
+for _, row in list do
+	byId[row.id] = row
+end
+
+return {
+	schema_version = 1,
+	list = list,
+	byId = byId,
+	socket_slots = { "head", "body", "claw" },
+}
