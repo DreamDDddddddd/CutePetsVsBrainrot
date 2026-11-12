@@ -92,6 +92,10 @@ local function serverRig(): Rig
 			return unix
 		end,
 	}
+	-- Stand-in for Workspace:GetServerTimeNow. Not the device os.time above.
+	RogueOffer._platformReader = function()
+		return unix
+	end
 	local fakeTask = {
 		wait = function(dt: number)
 			clock += dt
@@ -329,7 +333,14 @@ do
 	check(string.find(lobby, "applyRogueClock()", 1, true) ~= nil, "R7 render drives the modal from applyRogueClock")
 	check(string.find(lobby, "modal.Visible = offer ~= nil", 1, true) == nil, "R7 old always-visible modal line is gone")
 	check(string.find(lobby, "DURATION_SECONDS", 1, true) == nil, "R7 client does not hold a 12s constant")
-	check(string.find(lobby, "os.time()", 1, true) ~= nil, "R7 client uses os.time() against the deadline")
+	local clockAt = string.find(lobby, "local function applyRogueClock()", 1, true)
+	local clockEnd = if clockAt then string.find(lobby, "local function startRogueClock", clockAt, true) else nil
+	local clockFn = if clockAt and clockEnd then string.sub(lobby, clockAt, clockEnd - 1) else ""
+	check(
+		string.find(clockFn, "RogueOffer.platformUnix()", 1, true) ~= nil
+			and string.find(clockFn, "os.time()", 1, true) == nil,
+		"R7 client reads GetServerTimeNow via platformUnix, not device os.time"
+	)
 end
 
 ----------------------------------------------------------------------

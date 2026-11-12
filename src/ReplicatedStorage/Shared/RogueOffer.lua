@@ -5,21 +5,44 @@
 -- and the checks that reject a late pick against a later offer.
 --
 -- Clock: the server wait is os.clock() monotonic elapsed against DURATION_SECONDS.
--- The public deadline is os.time() + DURATION_SECONDS taken at the same instant
--- the offer is published. The client shows max(0, deadline - os.time()).
--- It must not start a local 12s timer from packet arrival (that would be a
--- fake countdown if the push is late). Residual client/server os.time skew
--- is a platform limit, not a substitute clock.
+-- That wait is the settlement clock. It is not a value the client can read.
+-- The number shown to the player uses Workspace:GetServerTimeNow on both
+-- sides. Roblox documents that method as the client's approximation of the
+-- server's Unix time, and documents os.time as the device's local clock.
+-- Sharing a UTC epoch does not make two os.time readings the same clock.
+-- DateTime.now follows the device clock as well, so it is not a substitute.
+-- The client must not start a fresh 12s timer when the packet arrives.
+-- If GetServerTimeNow is missing or throws (not connected, or no DataModel),
+-- deadline stays nil and the UI says the countdown is unknown. It does not
+-- invent a second count from os.time.
 --
--- If deadline or offer identity is missing, remaining() returns nil and the
--- UI must not invent a countdown. Default-card copy may still be shown when
--- the name is present.
+-- If deadline or the platform reading is missing, remaining() returns nil.
+-- Default-card copy may still be shown when the name is present.
 
 local RogueOffer = {}
 
 RogueOffer.DURATION_SECONDS = 12
+RogueOffer.TIME_SOURCE = "Workspace:GetServerTimeNow"
 
-function RogueOffer.buildPublic(cards: { any }, offerId: number, nowUnix: number, matchId: number?, duration: number?): any
+-- Server and client both call this. A number is a GetServerTimeNow reading.
+-- nil means that clock is not available; callers must not replace it with os.time.
+-- `_platformReader` is only a test stand-in for that same method. It is not
+-- consulted as a device clock, and a failure does not fall through to os.time.
+function RogueOffer.platformUnix(): number?
+	local reader = RogueOffer._platformReader
+	if type(reader) ~= "function" then
+		reader = function()
+			return game:GetService("Workspace"):GetServerTimeNow()
+		end
+	end
+	local ok, value = pcall(reader)
+	if ok and type(value) == "number" then
+		return value
+	end
+	return nil
+end
+
+function RogueOffer.buildPublic(cards: { any }, offerId: number, nowUnix: number?, matchId: number?, duration: number?): any
 	local seconds = if type(duration) == "number" then duration else RogueOffer.DURATION_SECONDS
 	local view = {}
 	for _, card in cards do
@@ -30,13 +53,15 @@ function RogueOffer.buildPublic(cards: { any }, offerId: number, nowUnix: number
 		})
 	end
 	local first = cards[1]
+	local synced = type(nowUnix) == "number"
 	return {
 		cards = view,
 		offerId = offerId,
 		matchId = matchId,
-		deadline = nowUnix + seconds,
+		deadline = if synced then (nowUnix :: number) + seconds else nil,
 		duration = seconds,
-		serverNow = nowUnix,
+		serverNow = if synced then nowUnix else nil,
+		timeSource = if synced then RogueOffer.TIME_SOURCE else "unavailable",
 		defaultCardId = if first then first.id else nil,
 		defaultCardName = if first then (first.display_name or first.displayName) else nil,
 	}
@@ -64,14 +89,15 @@ function RogueOffer.caption(offer: any, remaining: number?): string?
 	end
 	if remaining == nil then
 		if name ~= nil then
-			return "超时将采用本轮第一张：" .. name
+			return "倒计时未知 · 超时将采用本轮第一张：" .. name
 		end
-		return nil
+		return "倒计时未知"
 	end
+	local shown = math.floor(remaining + 0.5)
 	if name ~= nil then
-		return string.format("剩余 %d 秒 · 超时将采用本轮第一张：%s", remaining, name)
+		return string.format("剩余 %d 秒 · 超时将采用本轮第一张：%s", shown, name)
 	end
-	return string.format("剩余 %d 秒", remaining)
+	return string.format("剩余 %d 秒", shown)
 end
 
 function RogueOffer.pickBelongs(offer: any, offerId: any): boolean
@@ -138,7 +164,7 @@ end
 -- lastMatchId / lastOfferId are retained after the modal hides so a late
 -- previous-offer push cannot revive the old remaining time. A later match
 -- with a higher matchId may start again at offerId 1.
-function RogueOffer.reduce(slot: ClientSlot, match: any, nowUnix: number): ClientSlot
+function RogueOffer.reduce(slot: ClientSlot, match: any, nowUnix: number?): ClientSlot
 	local nextSlot: ClientSlot = {
 		lastMatchId = slot.lastMatchId,
 		lastOfferId = slot.lastOfferId,

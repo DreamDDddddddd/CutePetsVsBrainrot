@@ -506,7 +506,7 @@ local function applyRogueClock()
 		modalClock.Text = ""
 		return rogueSlot
 	end
-	rogueSlot = RogueOffer.reduce(rogueSlot, state.match, os.time())
+	rogueSlot = RogueOffer.reduce(rogueSlot, state.match, RogueOffer.platformUnix())
 	modal.Visible = rogueSlot.visible
 	modalClock.Text = rogueSlot.caption or ""
 	return rogueSlot

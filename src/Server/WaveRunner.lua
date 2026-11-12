@@ -498,7 +498,8 @@ local function offerRogue(player: Player, session: any, deps: any)
 	session.public.status = "rogue"
 	session.rogueOfferSeq = (session.rogueOfferSeq or 0) + 1
 	local started = os.clock()
-	local nowUnix = os.time()
+	-- Display deadline only. The 12s settlement below stays on os.clock.
+	local nowUnix = RogueOffer.platformUnix()
 	session.public.rogueOffer = RogueOffer.buildPublic(
 		cards,
 		session.rogueOfferSeq,
