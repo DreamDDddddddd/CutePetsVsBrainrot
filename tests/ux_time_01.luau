@@ -339,4 +339,99 @@ do
 	e.offer(session, deck)
 end
 
+-- Real Workspace:GetServerTimeNow dispatch. _platformReader stays unset.
+do
+	RogueOffer._platformReader = nil
+	local reading: any = 1000
+	local install = luau.load("return function(dm)\n\tgame = dm\nend", { debugName = "install-datamodel" })()
+	install({
+		GetService = function(_self, name: string)
+			if name ~= "Workspace" then
+				error("unexpected service " .. tostring(name))
+			end
+			return {
+				GetServerTimeNow = function()
+					return reading
+				end,
+			}
+		end,
+	})
+	check(type(RogueOffer._platformReader) ~= "function", "dispatch case does not install _platformReader")
+	local offer = RogueOffer.buildPublic(deck, 1, 1000, 7, 12)
+	eq(offer.deadline, 1012, "finite server now still publishes deadline 1012")
+	local function show()
+		return RogueOffer.reduce(RogueOffer.emptySlot(), {
+			active = true,
+			status = "rogue",
+			rogueOffer = offer,
+		}, RogueOffer.platformUnix())
+	end
+	reading = 1003
+	local synced = show()
+	eq(synced.remaining, 9, "real method at t3 shows 9")
+	eq(synced.clockBound, true, "finite method reading is bound")
+	local function unknown(label: string, value: any)
+		reading = value
+		local slot = show()
+		eq(slot.remaining, nil, label .. " remaining is nil")
+		eq(slot.clockBound, false, label .. " clock is not bound")
+		check(string.find(slot.caption, "倒计时未知", 1, true) ~= nil, label .. " says unknown")
+		check(string.find(slot.caption or "", "剩余", 1, true) == nil, label .. " has no numeric countdown")
+		local built = RogueOffer.buildPublic(deck, 1, value, 7, 12)
+		eq(built.deadline, nil, label .. " buildPublic does not publish a deadline")
+		eq(built.serverNow, nil, label .. " buildPublic does not publish serverNow")
+		eq(built.timeSource, "unavailable", label .. " buildPublic marks the source unavailable")
+	end
+	unknown("NaN", 0 / 0)
+	unknown("+inf", math.huge)
+	unknown("-inf", -math.huge)
+	reading = 1006
+	local recovered = show()
+	eq(recovered.remaining, 6, "finite reading after non-finite shows 6, not a restarted 12")
+	eq(recovered.clockBound, true, "recovered finite reading is bound")
+	check(string.find(recovered.caption, "剩余 6 秒", 1, true) ~= nil, "recovered caption is 6 seconds")
+
+	reading = 0 / 0
+	local clock = 0.0
+	local applied: { string } = {}
+	local sessions: any = {}
+	local player = { UserId = 4 }
+	local published: any = nil
+	local offerRogue = luau.load(serverChunk, { debugName = "nonfinite-server" })(RogueOffer, function(_session: any, card: any)
+		table.insert(applied, card.id)
+	end, sessions, {
+		clock = function()
+			return clock
+		end,
+		time = function()
+			return 99999
+		end,
+	}, {
+		wait = function(dt: number)
+			clock += dt
+			if published == nil then
+				published = sessions[player].public.rogueOffer
+			end
+			return dt
+		end,
+	})
+	local session = fresh(4)
+	sessions[player] = session
+	offerRogue(player, session, {
+		pickRogue = function()
+			return deck
+		end,
+		bundle = { rogue = {}, flags = {} },
+		rng = function()
+			return 0.5
+		end,
+		push = function() end,
+		log = function() end,
+	})
+	eq(published.deadline, nil, "server offer with NaN does not publish a deadline")
+	eq(published.serverNow, nil, "server offer with NaN does not publish device time")
+	eq(applied[1], "c1", "NaN display clock still settles to cards[1]")
+	check(clock >= 12 and clock < 12.5, "NaN display clock does not change the 12s os.clock wait")
+end
+
 print(string.format("ux_time_01 ok (%d checks)", passed))

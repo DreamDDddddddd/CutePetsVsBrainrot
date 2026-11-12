@@ -12,9 +12,11 @@
 -- Sharing a UTC epoch does not make two os.time readings the same clock.
 -- DateTime.now follows the device clock as well, so it is not a substitute.
 -- The client must not start a fresh 12s timer when the packet arrives.
--- If GetServerTimeNow is missing or throws (not connected, or no DataModel),
--- deadline stays nil and the UI says the countdown is unknown. It does not
--- invent a second count from os.time.
+-- If GetServerTimeNow is missing, throws (not connected, or no DataModel),
+-- or returns a non-finite number, deadline stays nil and the UI says the
+-- countdown is unknown. It does not invent a second count from os.time.
+-- NaN and infinities are rejected as a defensive boundary. This file does
+-- not claim the live engine actually returns those values.
 --
 -- If deadline or the platform reading is missing, remaining() returns nil.
 -- Default-card copy may still be shown when the name is present.
@@ -24,7 +26,16 @@ local RogueOffer = {}
 RogueOffer.DURATION_SECONDS = 12
 RogueOffer.TIME_SOURCE = "Workspace:GetServerTimeNow"
 
--- Server and client both call this. A number is a GetServerTimeNow reading.
+-- A trusted reading is a finite number. NaN fails value == value. Infinities
+-- are not inside (-inf, inf). Anything else is "no reading", not zero.
+local function finiteUnix(value: any): number?
+	if type(value) ~= "number" or value ~= value or value >= math.huge or value <= -math.huge then
+		return nil
+	end
+	return value
+end
+
+-- Server and client both call this. A number is a finite GetServerTimeNow reading.
 -- nil means that clock is not available; callers must not replace it with os.time.
 -- `_platformReader` is only a test stand-in for that same method. It is not
 -- consulted as a device clock, and a failure does not fall through to os.time.
@@ -36,10 +47,10 @@ function RogueOffer.platformUnix(): number?
 		end
 	end
 	local ok, value = pcall(reader)
-	if ok and type(value) == "number" then
-		return value
+	if not ok then
+		return nil
 	end
-	return nil
+	return finiteUnix(value)
 end
 
 function RogueOffer.buildPublic(cards: { any }, offerId: number, nowUnix: number?, matchId: number?, duration: number?): any
@@ -53,14 +64,15 @@ function RogueOffer.buildPublic(cards: { any }, offerId: number, nowUnix: number
 		})
 	end
 	local first = cards[1]
-	local synced = type(nowUnix) == "number"
+	local now = finiteUnix(nowUnix)
+	local synced = now ~= nil
 	return {
 		cards = view,
 		offerId = offerId,
 		matchId = matchId,
-		deadline = if synced then (nowUnix :: number) + seconds else nil,
+		deadline = if synced then (now :: number) + seconds else nil,
 		duration = seconds,
-		serverNow = if synced then nowUnix else nil,
+		serverNow = if synced then now else nil,
 		timeSource = if synced then RogueOffer.TIME_SOURCE else "unavailable",
 		defaultCardId = if first then first.id else nil,
 		defaultCardName = if first then (first.display_name or first.displayName) else nil,
@@ -72,11 +84,13 @@ function RogueOffer.timedOut(startedClock: number, nowClock: number, duration: n
 	return (nowClock - startedClock) >= seconds
 end
 
-function RogueOffer.remaining(nowUnix: number, offer: any): number?
-	if type(offer) ~= "table" or type(offer.deadline) ~= "number" or type(nowUnix) ~= "number" then
+function RogueOffer.remaining(nowUnix: number?, offer: any): number?
+	local now = finiteUnix(nowUnix)
+	local deadline = if type(offer) == "table" then finiteUnix(offer.deadline) else nil
+	if now == nil or deadline == nil then
 		return nil
 	end
-	return math.max(0, offer.deadline - nowUnix)
+	return math.max(0, deadline - now)
 end
 
 function RogueOffer.caption(offer: any, remaining: number?): string?
