@@ -42,22 +42,22 @@ V.activeCount = 0
 reset()
 for i = 1, 30 do
 	V.damageNumber({}, pos(i), 3, false, nil, "normal")
-	assert(V.floatCount() <= 12)
+	assert(V.floatCount() <= 12, "check")
 end
-assert(V.floatStats.peak == 12 and V.floatCount() == 12)
+assert(V.floatStats.peak == 12 and V.floatCount() == 12, "check")
 assert(V.countEvents("vfx_damage_number") == 30, "every number still emits")
 assert(V.countEvents("vfx_float_overflow") == 18, "overflow recorded, not silent")
 
 -- CM-04/10: styles distinguishable, low keeps crit
 local n, c, k = V.floatStyle("normal"), V.floatStyle("crit"), V.floatStyle("kill")
-assert(c.scale_mult == 1.35 and k.scale_mult == 1.2 and n.scale_mult == 1.0)
-assert(c.rgb[1] ~= n.rgb[1] or c.rgb[2] ~= n.rgb[2] or c.rgb[3] ~= n.rgb[3])
+assert(c.scale_mult == 1.35 and k.scale_mult == 1.2 and n.scale_mult == 1.0, "check")
+assert(c.rgb[1] ~= n.rgb[1] or c.rgb[2] ~= n.rgb[2] or c.rgb[3] ~= n.rgb[3], "check")
 reset()
 V.setGfxQuality("low")
 V.damageNumber({}, nil, 9, false, nil, "crit")
 local ev = lastFloatEvents()[1]
-assert(ev.kind == "crit" and ev.scaleMult == 1.35 and ev.low == true and ev.float == "spawn")
-assert(V.floatCount() == 1)
+assert(ev.kind == "crit" and ev.scaleMult == 1.35 and ev.low == true and ev.float == "spawn", "check")
+assert(V.floatCount() == 1, "check")
 V.setGfxQuality("med")
 
 -- CM-05/06: full of normals -> kill and crit survive
@@ -67,8 +67,8 @@ for i = 1, 12 do
 end
 V.damageNumber({}, pos(50), 99, false, nil, "kill")
 V.damageNumber({}, pos(51), 99, false, nil, "crit")
-assert(V.floatCount() == 12)
-assert(V.floatStats.evicted == 2 and V.floatStats.dropped_new == 0)
+assert(V.floatCount() == 12, "check")
+assert(V.floatStats.evicted == 2 and V.floatStats.dropped_new == 0, "check")
 -- full of crit: normal/decor new are dropped, newest crit evicts oldest crit
 reset()
 for i = 1, 12 do
@@ -76,16 +76,16 @@ for i = 1, 12 do
 end
 V.damageNumber({}, pos(60), 1, false, nil, "normal")
 V.damageNumber({}, pos(61), 1, false, nil, "decor")
-assert(V.floatStats.dropped_new == 2 and V.floatCount() == 12)
+assert(V.floatStats.dropped_new == 2 and V.floatCount() == 12, "check")
 V.damageNumber({}, pos(62), 7, false, nil, "crit")
-assert(V.floatStats.evicted == 1)
+assert(V.floatStats.evicted == 1, "check")
 -- decor never evicts higher
 reset()
 for i = 1, 12 do
 	V.damageNumber({}, pos(i), 3, false, nil, "normal")
 end
 V.damageNumber({}, pos(70), 1, false, nil, "decor")
-assert(V.floatStats.dropped_new == 1 and V.floatStats.evicted == 0)
+assert(V.floatStats.dropped_new == 1 and V.floatStats.evicted == 0, "check")
 
 -- CM-07/08: same inputs -> same event sequence/amounts irrespective of cap pressure
 local function run(count: number): { number }
@@ -115,21 +115,21 @@ for i = 1, 12 do
 	V.damageNumber({}, pos(i), 3, false, nil, "normal")
 end
 V.damageNumber({}, pos(12), 10, false, nil, "crit") -- same target as newest, inside window
-assert(V.floatStats.merged == 1 and V.floatCount() == 12 and V.floatStats.evicted == 0)
+assert(V.floatStats.merged == 1 and V.floatCount() == 12 and V.floatStats.evicted == 0, "check")
 clock += 0.5
 V.floatCount()
 assert(V.floatCount() == 12, "life 1.2s not yet elapsed")
 V.damageNumber({}, pos(12), 10, false, nil, "normal") -- window passed -> no merge
-assert(V.floatStats.merged == 1)
+assert(V.floatStats.merged == 1, "check")
 
 -- expiry frees the track
 clock += 2
-assert(V.floatCount() == 0)
+assert(V.floatCount() == 0, "check")
 
 -- unknown kind falls back to normal; legacy 5-arg call works
 reset()
 V.damageNumber({}, nil, 4, false, 1.0, "bogus")
 V.damageNumber({}, nil, 4)
-assert(lastFloatEvents()[1].kind == "normal" and lastFloatEvents()[2].kind == "normal")
+assert(lastFloatEvents()[1].kind == "normal" and lastFloatEvents()[2].kind == "normal", "check")
 reset()
 print("crit_m12_float PASS")

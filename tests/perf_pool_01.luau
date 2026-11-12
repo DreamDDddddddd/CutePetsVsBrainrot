@@ -27,36 +27,36 @@ end
 
 local pool = fakePool(2, 4)
 local a, ta = pool.acquire("x", "own")
-assert(pool.stats().created == 1 and pool.stats().active == 1)
-assert(pool.release(a, ta) == true and pool.stats().active == 0 and pool.stats().free == 1)
+assert(pool.stats().created == 1 and pool.stats().active == 1, "check")
+assert(pool.release(a, ta) == true and pool.stats().active == 0 and pool.stats().free == 1, "check")
 assert(pool.release(a, ta) == false, "double release is a no-op")
 local b, tb = pool.acquire("x", "own")
 assert(b == a and pool.stats().created == 1, "reused")
 assert(pool.release(a, ta) == false, "stale token cannot release a reused part")
-assert(pool.release(b, tb) == true)
+assert(pool.release(b, tb) == true, "check")
 -- free-list cap: 3 live released -> only cap(2) kept, 1 destroyed
 local p1, p2, p3 = pool.acquire("y", "own"), pool.acquire("y", "own"), pool.acquire("y", "own")
 pool.releaseOwner("own")
 local st = pool.stats()
-assert(st.active == 0 and st.dropped >= 1 and destroyed >= 1)
+assert(st.active == 0 and st.dropped >= 1 and destroyed >= 1, "check")
 -- max active: oldest evicted, active never exceeds 4
 local pool2 = fakePool(8, 4)
 pool2.acquire("z", "o")
 for _ = 1, 10 do
 	pool2.acquire("z", "o")
-	assert(pool2.stats().active <= 4)
+	assert(pool2.stats().active <= 4, "check")
 end
-assert(pool2.stats().evicted >= 7 and pool2.stats().created == 4)
+assert(pool2.stats().evicted >= 7 and pool2.stats().created == 4, "check")
 -- dead free part is skipped (e.g. destroyed with its folder)
 local pool3 = fakePool(8, 8)
 local d, td = pool3.acquire("k", "o")
 pool3.release(d, td)
 d.dead = true
 local e = pool3.acquire("k", "o")
-assert(e ~= d and pool3.stats().dropped == 1)
+assert(e ~= d and pool3.stats().dropped == 1, "check")
 -- drain
 pool2.drain()
-assert(pool2.stats().active == 0 and pool2.stats().free == 0)
+assert(pool2.stats().active == 0 and pool2.stats().free == 0, "check")
 
 -- ---- CombatVfx spawn path with stubbed Roblox API --------------------------
 local function vec(...: any)
@@ -140,7 +140,7 @@ for i = 1, 200 do
 end
 assert(V.poolStats().active <= V.MAX_ACTIVE, "active bounded by reserve cap")
 flush()
-assert(V.poolStats().active == 0 and V.activeCount == 0)
+assert(V.poolStats().active == 0 and V.activeCount == 0, "check")
 
 -- death / shield / bolt-style pooled parts + low quality keeps the flash
 V.setGfxQuality("low")
@@ -154,15 +154,15 @@ V.setGfxQuality("med")
 local owner = {}
 local cancelled = 0
 local bolt = V.pooledPart(owner, "plain", 0.5, function() end)
-assert(bolt ~= nil)
+assert(bolt ~= nil, "check")
 V.onRelease(bolt, function()
 	cancelled += 1
 end)
-assert(V.releaseOwner(owner) == 1 and cancelled == 1 and V.poolStats().active == 0)
+assert(V.releaseOwner(owner) == 1 and cancelled == 1 and V.poolStats().active == 0, "check")
 flush() -- delayed release is a stale no-op
-assert(V.poolStats().released == V.poolStats().acquired)
+assert(V.poolStats().released == V.poolStats().acquired, "check")
 V.resetPool()
-assert(V.poolStats().free == 0 and V.poolStats().active == 0)
+assert(V.poolStats().free == 0 and V.poolStats().active == 0, "check")
 
 -- emit contract
 V.clearEvents()
@@ -170,5 +170,5 @@ V.projectileTrail({}, nil, 2)
 V.hit({}, nil)
 V.hurt({}, nil)
 V.damageNumber({}, nil, 3)
-assert(V.countEvents("vfx_projectile_trail") == 1 and V.countEvents("vfx_hit") == 1 and V.countEvents("vfx_hurt") == 1)
+assert(V.countEvents("vfx_projectile_trail") == 1 and V.countEvents("vfx_hit") == 1 and V.countEvents("vfx_hurt") == 1, "check")
 print("perf_pool_01 PASS")

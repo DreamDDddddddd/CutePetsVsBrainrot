@@ -171,9 +171,9 @@ do
 	check("trip never touches hp/coins", t.hp == hp0 and t.coins == before)
 	-- pickup by third person (anyone) vs guard drop (owner only)
 	local third = player(true, false)
-	local okG, whyG =
+	local okG =
 		S.pickup(w, third, { now = 101, pos = outside, inCombat = false, userId = 3, canGrabForeign = true })
-	check("trip-dropped egg can be picked by a third player", okG and third.carrying_egg ~= nil, whyG)
+	check("trip-dropped egg can be picked by a third player", okG and third.carrying_egg ~= nil)
 	local w2 = S.newWorld()
 	local g = player(true, true)
 	S.dropEgg(w2, 2, g, outside, 100)
