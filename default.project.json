@@ -1,5 +1,11 @@
 {
   "name": "CutePetsVsBrainrot",
+  "syncRules": [
+    {
+      "pattern": "*.csv",
+      "use": "text"
+    }
+  ],
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
@@ -9,22 +15,104 @@
       "Shared": {
         "$path": "src/ReplicatedStorage/Shared"
       },
+      "DesignTables": {
+        "$className": "Folder",
+        "PetsCsv": {
+          "$path": "design/tables/MVP-pets.csv"
+        },
+        "GrowthCsv": {
+          "$path": "design/tables/MVP-成长公式-给工程.csv"
+        },
+        "UpgradeCsv": {
+          "$path": "design/tables/MVP-upgrade-costs.csv"
+        }
+      },
       "Remotes": {
         "$className": "Folder",
-        "StartMatch": { "$className": "RemoteEvent" },
-        "HatchEgg": { "$className": "RemoteEvent" },
-        "LevelPet": { "$className": "RemoteEvent" },
-        "CombinePets": { "$className": "RemoteEvent" },
-        "FusePet": { "$className": "RemoteEvent" },
-        "UnfusePet": { "$className": "RemoteEvent" },
-        "CraftGem": { "$className": "RemoteEvent" },
-        "SocketGem": { "$className": "RemoteEvent" },
-        "UnsocketGem": { "$className": "RemoteEvent" },
-        "PickRogueCard": { "$className": "RemoteEvent" },
-        "DevGrantVip": { "$className": "RemoteEvent" },
-        "DevGrantPractice": { "$className": "RemoteEvent" },
-        "RequestState": { "$className": "RemoteEvent" },
-        "StatePush": { "$className": "RemoteEvent" }
+        "StartMatch": {
+          "$className": "RemoteEvent"
+        },
+        "SetDisplaySlot": {
+          "$className": "RemoteEvent"
+        },
+        "FieldPet": {
+          "$className": "RemoteEvent"
+        },
+        "HatchEgg": {
+          "$className": "RemoteEvent"
+        },
+        "LevelPet": {
+          "$className": "RemoteEvent"
+        },
+        "BaseUpgrade": {
+          "$className": "RemoteEvent"
+        },
+        "CombinePets": {
+          "$className": "RemoteEvent"
+        },
+        "FusePet": {
+          "$className": "RemoteEvent"
+        },
+        "UnfusePet": {
+          "$className": "RemoteEvent"
+        },
+        "CraftGem": {
+          "$className": "RemoteEvent"
+        },
+        "SocketGem": {
+          "$className": "RemoteEvent"
+        },
+        "UnsocketGem": {
+          "$className": "RemoteEvent"
+        },
+        "PickRogueCard": {
+          "$className": "RemoteEvent"
+        },
+        "RequestFrontlineBoost": {
+          "$className": "RemoteEvent"
+        },
+        "FrontlineBoostResult": {
+          "$className": "RemoteEvent"
+        },
+        "DevGrantVip": {
+          "$className": "RemoteEvent"
+        },
+        "DevGrantPractice": {
+          "$className": "RemoteEvent"
+        },
+        "StealGuardEgg": {
+          "$className": "RemoteEvent"
+        },
+        "DismissStealGuide": {
+          "$className": "RemoteEvent"
+        },
+        "DebugUnlockStealPve": {
+          "$className": "RemoteEvent"
+        },
+        "PickupGroundEgg": {
+          "$className": "RemoteEvent"
+        },
+        "TripCarryEgg": {
+          "$className": "RemoteEvent"
+        },
+        "SetPvpOptIn": {
+          "$className": "RemoteEvent"
+        },
+        "IncubateEgg": {
+          "$className": "RemoteEvent"
+        },
+        "ClaimEgg": {
+          "$className": "RemoteEvent"
+        },
+        "DebugGrantEgg": {
+          "$className": "RemoteEvent"
+        },
+        "RequestState": {
+          "$className": "RemoteEvent"
+        },
+        "StatePush": {
+          "$className": "RemoteEvent"
+        }
       }
     },
     "ServerScriptService": {
@@ -49,9 +137,21 @@
           "$className": "Part",
           "$properties": {
             "Anchored": true,
-            "Size": [180, 1, 180],
-            "Position": [0, 0, 0],
-            "Color": [0.36, 0.62, 0.34],
+            "Size": [
+              180,
+              1,
+              180
+            ],
+            "Position": [
+              0,
+              0,
+              0
+            ],
+            "Color": [
+              0.36,
+              0.62,
+              0.34
+            ],
             "Material": "Grass",
             "TopSurface": "Smooth",
             "BottomSurface": "Smooth"
@@ -63,9 +163,21 @@
             "Anchored": true,
             "Neutral": true,
             "Duration": 0,
-            "Size": [8, 1, 8],
-            "Position": [0, 1, 18],
-            "Color": [0.93, 0.78, 0.42],
+            "Size": [
+              8,
+              1,
+              8
+            ],
+            "Position": [
+              0,
+              1,
+              18
+            ],
+            "Color": [
+              0.93,
+              0.78,
+              0.42
+            ],
             "Material": "SmoothPlastic",
             "TopSurface": "Smooth",
             "BottomSurface": "Smooth"
@@ -76,9 +188,21 @@
           "$properties": {
             "Anchored": true,
             "CanCollide": false,
-            "Size": [8, 0.2, 36],
-            "Position": [0, 0.6, 0],
-            "Color": [0.55, 0.5, 0.42],
+            "Size": [
+              8,
+              0.2,
+              36
+            ],
+            "Position": [
+              0,
+              0.6,
+              0
+            ],
+            "Color": [
+              0.55,
+              0.5,
+              0.42
+            ],
             "Material": "SmoothPlastic",
             "TopSurface": "Smooth",
             "BottomSurface": "Smooth"
@@ -88,9 +212,21 @@
           "$className": "Part",
           "$properties": {
             "Anchored": true,
-            "Size": [22, 8, 1],
-            "Position": [0, 6, -28],
-            "Color": [0.16, 0.2, 0.28],
+            "Size": [
+              22,
+              8,
+              1
+            ],
+            "Position": [
+              0,
+              6,
+              -28
+            ],
+            "Color": [
+              0.16,
+              0.2,
+              0.28
+            ],
             "Material": "SmoothPlastic",
             "TopSurface": "Smooth",
             "BottomSurface": "Smooth"
@@ -100,9 +236,21 @@
           "$className": "Part",
           "$properties": {
             "Anchored": true,
-            "Size": [2, 8, 2],
-            "Position": [-12, 4, -28],
-            "Color": [0.45, 0.38, 0.28],
+            "Size": [
+              2,
+              8,
+              2
+            ],
+            "Position": [
+              -12,
+              4,
+              -28
+            ],
+            "Color": [
+              0.45,
+              0.38,
+              0.28
+            ],
             "Material": "SmoothPlastic"
           }
         },
@@ -110,97 +258,359 @@
           "$className": "Part",
           "$properties": {
             "Anchored": true,
-            "Size": [2, 8, 2],
-            "Position": [12, 4, -28],
-            "Color": [0.45, 0.38, 0.28],
+            "Size": [
+              2,
+              8,
+              2
+            ],
+            "Position": [
+              12,
+              4,
+              -28
+            ],
+            "Color": [
+              0.45,
+              0.38,
+              0.28
+            ],
             "Material": "SmoothPlastic"
           }
         },
         "Statue_pet_01": {
           "$className": "Part",
-          "$attributes": { "PetId": "pet_01", "DisplayName": "棉花羊" },
+          "$attributes": {
+            "PetId": "pet_01",
+            "DisplayName": "棉花羊"
+          },
           "$properties": {
             "Anchored": true,
-            "Size": [3, 4, 3],
-            "Position": [-28, 2.5, -12],
-            "Color": [0.32, 0.72, 0.38],
+            "Size": [
+              3,
+              4,
+              3
+            ],
+            "Position": [
+              -28,
+              2.5,
+              -12
+            ],
+            "Color": [
+              0.32,
+              0.72,
+              0.38
+            ],
             "Material": "SmoothPlastic"
           }
         },
         "Statue_pet_02": {
           "$className": "Part",
-          "$attributes": { "PetId": "pet_02", "DisplayName": "火花狐" },
+          "$attributes": {
+            "PetId": "pet_02",
+            "DisplayName": "火花狐"
+          },
           "$properties": {
             "Anchored": true,
-            "Size": [3, 4, 3],
-            "Position": [-20, 2.5, -12],
-            "Color": [0.95, 0.42, 0.18],
+            "Size": [
+              3,
+              4,
+              3
+            ],
+            "Position": [
+              -20,
+              2.5,
+              -12
+            ],
+            "Color": [
+              0.95,
+              0.42,
+              0.18
+            ],
             "Material": "SmoothPlastic"
           }
         },
         "Statue_pet_03": {
           "$className": "Part",
-          "$attributes": { "PetId": "pet_03", "DisplayName": "泡泡鸭" },
+          "$attributes": {
+            "PetId": "pet_03",
+            "DisplayName": "泡泡鸭"
+          },
           "$properties": {
             "Anchored": true,
-            "Size": [3, 4, 3],
-            "Position": [-12, 2.5, -12],
-            "Color": [0.25, 0.55, 0.95],
+            "Size": [
+              3,
+              4,
+              3
+            ],
+            "Position": [
+              -12,
+              2.5,
+              -12
+            ],
+            "Color": [
+              0.25,
+              0.55,
+              0.95
+            ],
             "Material": "SmoothPlastic"
           }
         },
         "Statue_pet_04": {
           "$className": "Part",
-          "$attributes": { "PetId": "pet_04", "DisplayName": "雷豆鼠" },
+          "$attributes": {
+            "PetId": "pet_04",
+            "DisplayName": "雷豆鼠"
+          },
           "$properties": {
             "Anchored": true,
-            "Size": [3, 4, 3],
-            "Position": [-4, 2.5, -12],
-            "Color": [0.95, 0.82, 0.22],
+            "Size": [
+              3,
+              4,
+              3
+            ],
+            "Position": [
+              -4,
+              2.5,
+              -12
+            ],
+            "Color": [
+              0.95,
+              0.82,
+              0.22
+            ],
             "Material": "SmoothPlastic"
           }
         },
         "Statue_pet_05": {
           "$className": "Part",
-          "$attributes": { "PetId": "pet_05", "DisplayName": "蘑菇卫" },
+          "$attributes": {
+            "PetId": "pet_05",
+            "DisplayName": "蘑菇卫"
+          },
           "$properties": {
             "Anchored": true,
-            "Size": [3, 4, 3],
-            "Position": [4, 2.5, -12],
-            "Color": [0.32, 0.72, 0.38],
+            "Size": [
+              3,
+              4,
+              3
+            ],
+            "Position": [
+              4,
+              2.5,
+              -12
+            ],
+            "Color": [
+              0.32,
+              0.72,
+              0.38
+            ],
             "Material": "SmoothPlastic"
           }
         },
         "Statue_pet_06": {
           "$className": "Part",
-          "$attributes": { "PetId": "pet_06", "DisplayName": "蜜獾炮" },
+          "$attributes": {
+            "PetId": "pet_06",
+            "DisplayName": "蜜獾炮"
+          },
           "$properties": {
             "Anchored": true,
-            "Size": [3, 4, 3],
-            "Position": [12, 2.5, -12],
-            "Color": [0.95, 0.42, 0.18],
+            "Size": [
+              3,
+              4,
+              3
+            ],
+            "Position": [
+              12,
+              2.5,
+              -12
+            ],
+            "Color": [
+              0.95,
+              0.42,
+              0.18
+            ],
             "Material": "SmoothPlastic"
           }
         },
         "Statue_pet_07": {
           "$className": "Part",
-          "$attributes": { "PetId": "pet_07", "DisplayName": "冰喵" },
+          "$attributes": {
+            "PetId": "pet_07",
+            "DisplayName": "冰喵"
+          },
           "$properties": {
             "Anchored": true,
-            "Size": [3, 4, 3],
-            "Position": [20, 2.5, -12],
-            "Color": [0.25, 0.55, 0.95],
+            "Size": [
+              3,
+              4,
+              3
+            ],
+            "Position": [
+              20,
+              2.5,
+              -12
+            ],
+            "Color": [
+              0.25,
+              0.55,
+              0.95
+            ],
             "Material": "SmoothPlastic"
           }
         },
         "Statue_pet_08": {
           "$className": "Part",
-          "$attributes": { "PetId": "pet_08", "DisplayName": "星云鸦" },
+          "$attributes": {
+            "PetId": "pet_08",
+            "DisplayName": "星云鸦"
+          },
           "$properties": {
             "Anchored": true,
-            "Size": [3, 4, 3],
-            "Position": [28, 2.5, -12],
-            "Color": [0.95, 0.82, 0.22],
+            "Size": [
+              3,
+              4,
+              3
+            ],
+            "Position": [
+              28,
+              2.5,
+              -12
+            ],
+            "Color": [
+              0.95,
+              0.82,
+              0.22
+            ],
+            "Material": "SmoothPlastic"
+          }
+        },
+        "Display_S1": {
+          "$className": "Part",
+          "$attributes": {
+            "SlotId": "S1"
+          },
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "Size": [
+              3,
+              3.2,
+              3
+            ],
+            "Position": [
+              -16,
+              2.2,
+              -22
+            ],
+            "Color": [
+              0.72,
+              0.58,
+              0.38
+            ],
+            "Material": "SmoothPlastic"
+          }
+        },
+        "Display_S2": {
+          "$className": "Part",
+          "$attributes": {
+            "SlotId": "S2"
+          },
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "Size": [
+              3,
+              3.2,
+              3
+            ],
+            "Position": [
+              -8,
+              2.2,
+              -22
+            ],
+            "Color": [
+              0.72,
+              0.58,
+              0.38
+            ],
+            "Material": "SmoothPlastic"
+          }
+        },
+        "Display_S3": {
+          "$className": "Part",
+          "$attributes": {
+            "SlotId": "S3"
+          },
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "Size": [
+              3,
+              3.2,
+              3
+            ],
+            "Position": [
+              0,
+              2.2,
+              -22
+            ],
+            "Color": [
+              0.72,
+              0.58,
+              0.38
+            ],
+            "Material": "SmoothPlastic"
+          }
+        },
+        "Display_S4": {
+          "$className": "Part",
+          "$attributes": {
+            "SlotId": "S4"
+          },
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "Size": [
+              3,
+              3.2,
+              3
+            ],
+            "Position": [
+              8,
+              2.2,
+              -22
+            ],
+            "Color": [
+              0.72,
+              0.58,
+              0.38
+            ],
+            "Material": "SmoothPlastic"
+          }
+        },
+        "Display_S5": {
+          "$className": "Part",
+          "$attributes": {
+            "SlotId": "S5"
+          },
+          "$properties": {
+            "Anchored": true,
+            "CanCollide": false,
+            "Size": [
+              3,
+              3.2,
+              3
+            ],
+            "Position": [
+              16,
+              2.2,
+              -22
+            ],
+            "Color": [
+              0.72,
+              0.58,
+              0.38
+            ],
             "Material": "SmoothPlastic"
           }
         }
@@ -210,8 +620,16 @@
       "$properties": {
         "ClockTime": 14.5,
         "Brightness": 2.2,
-        "Ambient": [0.4, 0.42, 0.4],
-        "OutdoorAmbient": [0.5, 0.52, 0.48],
+        "Ambient": [
+          0.4,
+          0.42,
+          0.4
+        ],
+        "OutdoorAmbient": [
+          0.5,
+          0.52,
+          0.48
+        ],
         "GlobalShadows": true
       }
     }

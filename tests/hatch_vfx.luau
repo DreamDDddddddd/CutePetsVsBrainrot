@@ -1,0 +1,110 @@
+--!strict
+local HatchVfx = require("../src/ReplicatedStorage/Shared/HatchVfx")
+local SizeTiers = require("../src/ReplicatedStorage/Config/SizeTiers")
+
+local function eq(a: any, b: any, m: string)
+	if a ~= b then
+		error(m .. " expected " .. tostring(b) .. " got " .. tostring(a), 2)
+	end
+end
+
+eq(HatchVfx.tierText(SizeTiers.rowOf(1)), "体型 小 ×0.6", "small text")
+eq(HatchVfx.tierText(SizeTiers.rowOf(2)), "体型 中 ×1.0", "mid text")
+eq(HatchVfx.tierText(SizeTiers.rowOf(3)), "体型 大 ×1.8", "large text")
+local line = "抽到 X · 普通 · 火 · " .. HatchVfx.tierText(SizeTiers.rowOf(3))
+eq(HatchVfx.parseLogLine(line), "体型 大 ×1.8", "parse hint")
+eq(HatchVfx.parseLogLine("别的日志"), nil, "non-hatch")
+eq(HatchVfx.newHatchLine({ "a" }, { "a", line }), line, "new line")
+eq(HatchVfx.newHatchLine({ "a", line }, { "a", line }), nil, "unchanged")
+print("hatch vfx ok")
+
+-- EG-02/03/04/05/09
+HatchVfx.clearEvents()
+HatchVfx.openLid(nil, nil)
+HatchVfx.reveal(nil, nil)
+eq(HatchVfx.countEvents("hatch_open"), 1, "open")
+eq(HatchVfx.countEvents("hatch_reveal"), 1, "reveal")
+eq(HatchVfx.activeFx, 2, "active bumped")
+eq(HatchVfx.toastTier(SizeTiers.rowOf(3)), "体型 大 ×1.8", "toast text")
+eq(HatchVfx.countEvents("hatch_toast"), 1, "toast")
+HatchVfx.clear()
+eq(HatchVfx.countEvents("hatch_clear"), 1, "clear")
+eq(HatchVfx.activeFx, 0, "clear resets")
+print("hatch vfx eg ok")
+
+-- EG-06/07/09
+HatchVfx.clearEvents()
+eq(HatchVfx.tryBegin(), true, "first begin")
+eq(HatchVfx.tryBegin(), false, "second blocked while busy")
+eq(HatchVfx.countEvents("hatch_begin"), 1, "one begin")
+eq(HatchVfx.countEvents("hatch_blocked"), 1, "one blocked")
+HatchVfx.endBusy()
+eq(HatchVfx.busy, false, "endBusy")
+eq(HatchVfx.tryBegin(), true, "begin after end")
+HatchVfx.clear()
+eq(HatchVfx.busy, false, "clear resets busy")
+eq(HatchVfx.tryBegin(), true, "begin after clear")
+HatchVfx.clear()
+HatchVfx.noteBlocked("not_enough_tokens")
+eq(HatchVfx.countEvents("hatch_blocked"), 2, "noteBlocked")
+eq(HatchVfx.isFailLine("蛋币不够"), true, "token fail")
+eq(HatchVfx.isFailLine("抽蛋太快了，请稍候"), true, "busy fail")
+eq(HatchVfx.isFailLine(line), false, "hatch line not fail")
+eq(HatchVfx.newFailLine({ "a" }, { "a", "蛋币不够" }), "蛋币不够", "new fail")
+eq(HatchVfx.newFailLine({ "蛋币不够" }, { "蛋币不够" }), nil, "same fail")
+print("hatch vfx eg06-09 ok")
+
+-- EG-05: N1 continuous cycles
+HatchVfx.clear()
+HatchVfx.clearEvents()
+eq(HatchVfx.CONTINUOUS_N, 5, "N1")
+for i = 1, HatchVfx.CONTINUOUS_N do
+	eq(HatchVfx.tryBegin(), true, "cycle begin " .. i)
+	HatchVfx.openLid(nil, nil)
+	HatchVfx.reveal(nil, nil)
+	HatchVfx.toastTier(SizeTiers.rowOf(2))
+	HatchVfx.finishCycle()
+	eq(HatchVfx.activeFx, 0, "fx reclaimed " .. i)
+	HatchVfx.endBusy()
+end
+eq(HatchVfx.countEvents("hatch_finish"), HatchVfx.CONTINUOUS_N, "finish events")
+eq(HatchVfx.countEvents("hatch_reveal"), HatchVfx.CONTINUOUS_N, "reveal events")
+eq(HatchVfx.busy, false, "not busy after N1")
+eq(HatchVfx.tryBegin(), true, "begin after N1")
+HatchVfx.endBusy()
+for _ = 1, 100 do
+	HatchVfx.emit("x", nil)
+end
+eq(#HatchVfx.lastEvents <= 64, true, "events bounded")
+print("hatch vfx eg05 ok")
+
+-- EG-08
+HatchVfx.clear()
+HatchVfx.clearEvents()
+eq(HatchVfx.isFailLine("宠物太多了"), true, "roster full")
+eq(HatchVfx.isFailLine(HatchVfx.TIMEOUT_LINE), true, "timeout line")
+eq(HatchVfx.isFailLine("这个蛋池还没开"), true, "pool closed")
+eq(HatchVfx.isFailLine("抽蛋未开放"), true, "eggs disabled")
+eq(HatchVfx.isFailLine("蛋池是空的"), true, "empty pool")
+eq(HatchVfx.isFailLine("请求无效"), true, "bad request")
+eq(HatchVfx.isFailLine("蛋币不够"), true, "tokens")
+eq(HatchVfx.isFailLine("抽蛋太快了，请稍候"), true, "too fast")
+eq(HatchVfx.isFailLine(line), false, "hatch line not fail")
+eq(HatchVfx.newFailLine({ "a" }, { "a", "宠物太多了" }), "宠物太多了", "new roster_full")
+eq(HatchVfx.tryBegin(), true, "begin")
+HatchVfx.noteBlocked("宠物太多了")
+HatchVfx.endBusy()
+eq(HatchVfx.countEvents("hatch_open"), 0, "no open on fail")
+eq(HatchVfx.tryBegin(), true, "retry after fail")
+-- timeout: no reply
+eq(HatchVfx.FAIL_TIMEOUT_SECONDS > HatchVfx.BUSY_SECONDS, true, "timeout after busy")
+HatchVfx.endBusy() -- BUSY_SECONDS release
+eq(HatchVfx.failTimeout(), HatchVfx.TIMEOUT_LINE, "timeout hint")
+eq(HatchVfx.busy, false, "timeout releases busy")
+eq(HatchVfx.countEvents("hatch_open"), 0, "no open on timeout")
+eq(HatchVfx.failTimeout(), nil, "timeout once")
+eq(HatchVfx.tryBegin(), true, "retry after timeout")
+HatchVfx.finishCycle() -- success resolves pending
+HatchVfx.endBusy()
+eq(HatchVfx.failTimeout(), nil, "no timeout after success")
+print("hatch vfx eg08 ok")

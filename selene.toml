@@ -1,0 +1,11 @@
+# Roblox standard library, per https://kampfkarren.github.io/selene/roblox.html
+# `std = "roblox"` is the official switch. Selene 0.32 generates the library
+# on the first lint, or when `selene generate-roblox-std` is run.
+# `roblox-std-source = "pinned"` writes that library to ./roblox.yml instead
+# of the floating cache (which otherwise refreshes from the network every
+# six hours). Generation still needs network the first time.
+std = "roblox"
+roblox-std-source = "pinned"
+
+# scripts/ is Lune (@lune/*), outside the Roblox standard library.
+exclude = ["scripts/**", "roblox.yml"]

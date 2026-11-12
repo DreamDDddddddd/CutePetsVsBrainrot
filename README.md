@@ -45,7 +45,7 @@ luau tests/mvp_slice.luau
 
 VIP Gamepass id 目前是 `0`。填上真实 id 之前，正式服不会发货。`MarketplaceService.ProcessReceipt` 对未知开发者商品返回 `NotProcessedYet`，VIP 走 Gamepass，不走收据。
 
-存档键是 `CutePetsVsBrainrot_Profile_v1`。地点还没发布、或没开 Studio API Access 时，自动退回本局内存，游戏仍能玩。
+当前 DataStore 名称是 `CutePetsVsBrainrot_Profile_v2`（schema 2，见 `SaveStore.STORE_NAME`）。玩家记录 key 是 `p_<UserId>`，与存储名不是同一个概念。未发布构建只读这个 v2 库，不读取也不迁移旧的 `CutePetsVsBrainrot_Profile_v1`。地点还没发布、没开 Studio API Access，或 GetDataStore / UpdateAsync 失败时，按源码会留在本会话内存，且未持有成功 load 的 session 时 save 拒绝持久化；这是代码依据，不是已实测的无 API 启动、无阻塞或耗时结论。
 
 ## 目录 / Layout
 

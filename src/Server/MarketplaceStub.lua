@@ -30,7 +30,12 @@ function MarketplaceStub.grantVip(profile: any, product: any)
 	end
 end
 
-function MarketplaceStub.devGrant(profile: any, product: any, isStudio: boolean, flags: { [string]: any }): (boolean, string)
+function MarketplaceStub.devGrant(
+	profile: any,
+	product: any,
+	isStudio: boolean,
+	flags: { [string]: any }
+): (boolean, string)
 	if not isStudio or flags.MVP_VIP ~= true then
 		return false, "dev_grant_refused"
 	end

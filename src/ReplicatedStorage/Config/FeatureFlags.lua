@@ -18,7 +18,14 @@ local FeatureFlags = {
 	MVP_CAPTURE = true,
 	MVP_WAVES = true,
 	MVP_ROGUE = true,
+	MVP_BASE_SKIN_SHIELD = true, -- E-SHIELD-SKIN-01: shield reduce/invuln read equipped base skin; off = 1.00, no window
+	MVP_FRONTLINE_BOOST = true, -- E-FRONTLINE-BOOST-01: Combat HUD active charge; off = no button, no fields, no mult
 	MVP_VIP = true,
+	MVP_INCUBATOR = true,
+	MVP_STEAL_PVE = true, -- M1: guard nest steal (PvE)
+	MVP_STEAL_PVP = false, -- M2: player trip-and-drop; default off (Kids default). Tests may turn on.
+	KIDS_MODE = false, -- M2 placeholder: true forces PVP unavailable (same as MVP_STEAL_PVP=false). Per-profile: profile.flags.kids_mode
+	MVP_PVP_RETURN_WINDOW = false, -- M2 SE-24 placeholder: return window NOT implemented (flag only)
 
 	-- In the tables, off until a later milestone
 	MVP_QUALITY_SHINY = false,
@@ -32,7 +39,7 @@ local FeatureFlags = {
 	MVP_FUSE_SECOND = false,
 	MVP_FUSE_CODEX = false,
 	MVP_COSMETICS = false,
-	MVP_COSMETIC_STATS = false,
+	MVP_COSMETIC_STATS = false, -- source=equip growth, held back (GT-14)
 	MVP_WORLD_EVENTS = false,
 	MVP_SEASON = false,
 	MVP_SOCIAL = false,

@@ -28,6 +28,7 @@ local drops = cfg("BrainrotDrops")
 local fusions = cfg("Fusions")
 local waves = cfg("Waves")
 local eggPools = cfg("EggPools")
+local sizeTiers = cfg("SizeTiers")
 local loot = cfg("LootTables")
 local combineRules = cfg("PetCombine")
 local worldEvents = cfg("WorldEvents")
@@ -61,6 +62,7 @@ local bundle = {
 	fusions = fusions,
 	waves = waves,
 	eggPools = eggPools,
+	sizeTiers = sizeTiers,
 	loot = loot,
 	combine = combineRules,
 	worldEvents = worldEvents,
@@ -118,14 +120,102 @@ eq(pets.byId.pet_09.enabled, false, "pet_09 off")
 eq(pets.byId.pet_36.reserved, true, "pet_36 reserved")
 
 local expected = {
-	{ id = "pet_01", display_name = "棉花羊", display_name_en = "CottonLamb", rarity = "Common", role = "Support", element_default = "grass", base_atk = 8, base_range = 12, base_cooldown = 1.2, skill = "友方小幅回能" },
-	{ id = "pet_02", display_name = "火花狐", display_name_en = "SparkFox", rarity = "Common", role = "DPS", element_default = "fire", base_atk = 14, base_range = 10, base_cooldown = 0.9, skill = "单体火弹" },
-	{ id = "pet_03", display_name = "泡泡鸭", display_name_en = "BubbleDuck", rarity = "Common", role = "Slow", element_default = "water", base_atk = 9, base_range = 11, base_cooldown = 1.1, skill = "减速水泡" },
-	{ id = "pet_04", display_name = "雷豆鼠", display_name_en = "ZapBean", rarity = "Rare", role = "AoE", element_default = "electric", base_atk = 12, base_range = 9, base_cooldown = 1, skill = "小范围电击" },
-	{ id = "pet_05", display_name = "蘑菇卫", display_name_en = "ShroomGuard", rarity = "Rare", role = "Tank", element_default = "grass", base_atk = 10, base_range = 8, base_cooldown = 1.3, skill = "嘲讽短时" },
-	{ id = "pet_06", display_name = "蜜獾炮", display_name_en = "HoneyBadger", rarity = "Epic", role = "DPS", element_default = "fire", base_atk = 18, base_range = 11, base_cooldown = 0.85, skill = "穿透蜜弹" },
-	{ id = "pet_07", display_name = "冰喵", display_name_en = "FrostKitten", rarity = "Epic", role = "Slow", element_default = "water", base_atk = 13, base_range = 13, base_cooldown = 1, skill = "冰锥减速" },
-	{ id = "pet_08", display_name = "星云鸦", display_name_en = "NebulaCrow", rarity = "Legendary", role = "Summon", element_default = "electric", base_atk = 16, base_range = 14, base_cooldown = 1.4, skill = "召唤小鸦1只" },
+	{
+		id = "pet_01",
+		display_name = "棉花羊",
+		display_name_en = "CottonLamb",
+		rarity = "Common",
+		role = "Support",
+		element_default = "grass",
+		base_atk = 8,
+		base_range = 12,
+		base_cooldown = 1.2,
+		skill = "友方小幅回能",
+	},
+	{
+		id = "pet_02",
+		display_name = "火花狐",
+		display_name_en = "SparkFox",
+		rarity = "Common",
+		role = "DPS",
+		element_default = "fire",
+		base_atk = 14,
+		base_range = 10,
+		base_cooldown = 0.9,
+		skill = "单体火弹",
+	},
+	{
+		id = "pet_03",
+		display_name = "泡泡鸭",
+		display_name_en = "BubbleDuck",
+		rarity = "Common",
+		role = "Slow",
+		element_default = "water",
+		base_atk = 9,
+		base_range = 11,
+		base_cooldown = 1.1,
+		skill = "减速水泡",
+	},
+	{
+		id = "pet_04",
+		display_name = "雷豆鼠",
+		display_name_en = "ZapBean",
+		rarity = "Rare",
+		role = "AoE",
+		element_default = "electric",
+		base_atk = 12,
+		base_range = 9,
+		base_cooldown = 1,
+		skill = "小范围电击",
+	},
+	{
+		id = "pet_05",
+		display_name = "蘑菇卫",
+		display_name_en = "ShroomGuard",
+		rarity = "Rare",
+		role = "Tank",
+		element_default = "grass",
+		base_atk = 10,
+		base_range = 8,
+		base_cooldown = 1.3,
+		skill = "嘲讽短时",
+	},
+	{
+		id = "pet_06",
+		display_name = "蜜獾炮",
+		display_name_en = "HoneyBadger",
+		rarity = "Epic",
+		role = "DPS",
+		element_default = "fire",
+		base_atk = 18,
+		base_range = 11,
+		base_cooldown = 0.85,
+		skill = "穿透蜜弹",
+	},
+	{
+		id = "pet_07",
+		display_name = "冰喵",
+		display_name_en = "FrostKitten",
+		rarity = "Epic",
+		role = "Slow",
+		element_default = "water",
+		base_atk = 13,
+		base_range = 13,
+		base_cooldown = 1,
+		skill = "冰锥减速",
+	},
+	{
+		id = "pet_08",
+		display_name = "星云鸦",
+		display_name_en = "NebulaCrow",
+		rarity = "Legendary",
+		role = "Summon",
+		element_default = "electric",
+		base_atk = 16,
+		base_range = 14,
+		base_cooldown = 1.4,
+		skill = "召唤小鸦1只",
+	},
 }
 for _, row in expected do
 	local pet = pets.byId[row.id]
@@ -165,12 +255,14 @@ eq(EggService.elementWeight(1, "fire", eventsOn, heat), 1.5, "event egg weight")
 
 local function hatchContext(rng, flagMap)
 	return {
+		spendSource = "gameplay",
 		flags = flagMap or flags,
 		eggPools = eggPools,
 		pets = pets,
 		rarities = rarities,
 		qualities = qualities,
 		elements = elements,
+		sizeTiers = sizeTiers,
 		rng = rng,
 		worldEvent = nil,
 	}
@@ -179,6 +271,7 @@ end
 local hatched = ProfileFactory.new(constants)
 local first = EggService.hatch(hatched, "starter", hatchContext(zeros()))
 eq(first.ok, true, "hatch ok")
+eq(type(first.size_tier) == "number" and sizeTiers.byId[first.size_tier] ~= nil, true, "hatch returns size_tier")
 eq(first.pet.pet_id, "pet_01", "zero roll is cotton lamb")
 eq(first.quality, "Normal", "zero roll quality")
 eq(first.element, "grass", "default element")
@@ -186,6 +279,7 @@ eq(hatched.egg_tokens, constants.STARTER_TOKENS - 10, "token cost")
 eq(hatched.pity.starter, 1, "common pity step")
 eq(#first.pet.event_traits, 0, "event traits empty")
 eq(first.pet.secondary_element, nil, "secondary element empty")
+eq(first.pet.size_tier, 1, "zero roll size tier is small")
 
 hatched.egg_tokens = 500
 for _ = 1, 12 do
@@ -202,7 +296,14 @@ eq(rare.pet.rarity ~= nil or true, true, "rolled")
 eq(pets.byId[rare.pet.pet_id].rarity ~= "Common", true, "pity rarity")
 eq(pityProfile.pity.starter, 0, "pity reset")
 
-local function attack(qualityId: string, gemRows: { any }, extra: any?, flagMap: any?, worldEvent: any?, codex: number?): any
+local function attack(
+	qualityId: string,
+	gemRows: { any },
+	extra: any?,
+	flagMap: any?,
+	worldEvent: any?,
+	codex: number?
+): any
 	local instance = {
 		quality_mutation = qualityId,
 		element_mutation = "fire",
@@ -320,7 +421,7 @@ local combined = CombineService.combine(combineProfile, ids, {
 })
 eq(combined.ok, true, "combine gold")
 eq(combined.pet.quality_mutation, "Gold", "gold output")
-eq(combined.pet.level, 1, "combined pet starts at 1")
+eq(combined.pet.level, constants.MAX_LEVEL, "combined pet level is the max of the inputs")
 eq(combined.pet.element_mutation, "fire", "element kept")
 eq(#combineProfile.pets, 1, "four become one")
 
@@ -352,13 +453,52 @@ for _ = 1, 4 do
 	})
 	table.insert(lowIds, pet.instance_id)
 end
-eq(CombineService.combine(low, lowIds, {
+local ctxAny = {
 	flags = flags,
 	rules = combineRules,
 	qualities = qualities,
 	pets = pets,
 	constants = constants,
-}).reason, "level_too_low", "max level required")
+}
+eq(combineRules.level_rule, "ANY_LEVEL", "combine level rule")
+for _, rule in combineRules.list do
+	eq(rule.require_max_level, false, rule.id .. " follows ANY_LEVEL")
+end
+local lowResult = CombineService.combine(low, lowIds, ctxAny)
+eq(lowResult.ok, true, "non-max Lv1 pets combine")
+eq(lowResult.pet.level, 1, "all Lv1 inputs give Lv1")
+eq(lowResult.pet.quality_mutation, "Gold", "combine output is a gold pet, not an egg")
+eq(#low.pets, 1, "combine consumes four into one pet")
+
+local mixed = ProfileFactory.new(constants)
+local mixedIds = {}
+for _, lv in { 1, 3, 7, 2 } do
+	local pet = ProfileFactory.addPet(mixed, {
+		pet_id = "pet_02",
+		quality_mutation = "Normal",
+		element_mutation = "fire",
+		level = lv,
+	})
+	table.insert(mixedIds, pet.instance_id)
+end
+local mixedResult = CombineService.combine(mixed, mixedIds, ctxAny)
+eq(mixedResult.ok, true, "mixed non-max levels combine")
+eq(mixedResult.pet.level, 7, "output level is the max of the four")
+
+local almost = ProfileFactory.new(constants)
+local almostIds = {}
+for index = 1, 4 do
+	local pet = ProfileFactory.addPet(almost, {
+		pet_id = "pet_02",
+		quality_mutation = "Normal",
+		element_mutation = "fire",
+		level = if index == 4 then constants.MAX_LEVEL - 1 else constants.MAX_LEVEL,
+	})
+	table.insert(almostIds, pet.instance_id)
+end
+local almostResult = CombineService.combine(almost, almostIds, ctxAny)
+eq(almostResult.ok, true, "one below max still combines")
+eq(almostResult.pet.level, constants.MAX_LEVEL, "max-level input carries through")
 
 local diamonds = ProfileFactory.new(constants)
 local diamondIds = {}
@@ -371,13 +511,17 @@ for _ = 1, 4 do
 	})
 	table.insert(diamondIds, pet.instance_id)
 end
-eq(CombineService.combine(diamonds, diamondIds, {
-	flags = flags,
-	rules = combineRules,
-	qualities = qualities,
-	pets = pets,
-	constants = constants,
-}).reason, "no_rule", "diamond combine off")
+eq(
+	CombineService.combine(diamonds, diamondIds, {
+		flags = flags,
+		rules = combineRules,
+		qualities = qualities,
+		pets = pets,
+		constants = constants,
+	}).reason,
+	"no_rule",
+	"diamond combine off"
+)
 
 local fuseProfile = ProfileFactory.new(constants)
 local host = ProfileFactory.addPet(fuseProfile, {
@@ -393,20 +537,28 @@ ProfileFactory.addMaterial(fuseProfile, {
 	tag = "Spicy",
 	display_name = "灰烬团",
 })
-local fusedPet = FuseService.fuse(fuseProfile, host.instance_id, nil, {
+fuseProfile.coins = 1000
+local fusedPet = FuseService.fuse(fuseProfile, host.instance_id, "cap_cinder_tot", {
 	flags = flags,
 	fusions = fusions,
 	pets = pets,
+	constants = constants,
 })
 eq(fusedPet.ok, true, "fuse")
+eq(fuseProfile.coins, 400, "fuse coin cost")
 eq(fusedPet.generation, 1, "generation 1")
 eq(host.fusion_id, "fuse_spicy_1", "spicy recipe")
 eq(ProfileFactory.countMaterial(fuseProfile, "cap_cinder_tot"), 0, "material consumed")
-eq(FuseService.fuse(fuseProfile, host.instance_id, nil, {
-	flags = flags,
-	fusions = fusions,
-	pets = pets,
-}).reason, "second_fuse_locked", "second fuse")
+eq(
+	FuseService.fuse(fuseProfile, host.instance_id, nil, {
+		flags = flags,
+		fusions = fusions,
+		pets = pets,
+		constants = constants,
+	}).reason,
+	"material_required",
+	"no auto-grab material"
+)
 eq(FuseService.unfuse(fuseProfile, host.instance_id).ok, true, "unfuse")
 eq(host.fusion_generation, 0, "fusion cleared")
 eq(ProfileFactory.countMaterial(fuseProfile, "mat_dust"), 1, "dust refund")
@@ -425,11 +577,15 @@ ProfileFactory.addMaterial(noisy, {
 	tag = "Noisy",
 	display_name = "泡泡鼓",
 })
-eq(FuseService.fuse(noisy, noisyPet.instance_id, "cap_bubble_drum", {
-	flags = flags,
-	fusions = fusions,
-	pets = pets,
-}).reason, "no_recipe", "disabled tag")
+eq(
+	FuseService.fuse(noisy, noisyPet.instance_id, "cap_bubble_drum", {
+		flags = flags,
+		fusions = fusions,
+		pets = pets,
+	}).reason,
+	"no_recipe",
+	"disabled tag"
+)
 eq(ProfileFactory.countMaterial(noisy, "cap_bubble_drum"), 1, "unused material stays")
 
 local crafter = ProfileFactory.new(constants)
@@ -437,7 +593,11 @@ ProfileFactory.addMaterial(crafter, { id = "mat_shard", count = 20, kind = "mat"
 local crafted = GemService.craft(crafter, "gem_atk_white", { flags = flags, gems = gems })
 eq(crafted.ok, true, "craft")
 eq(ProfileFactory.countMaterial(crafter, "mat_shard"), 17, "shard cost")
-eq(GemService.craft(crafter, "gem_morph_pierce", { flags = flags, gems = gems }).reason, "gem_disabled", "reserved morph gem")
+eq(
+	GemService.craft(crafter, "gem_morph_pierce", { flags = flags, gems = gems }).reason,
+	"gem_disabled",
+	"reserved morph gem"
+)
 eq(GemService.reroll(crafter, crafted.gem.instance_id, { flags = flags }).reason, "reroll_disabled", "reroll")
 local splitGem = GemService.craft(crafter, "gem_morph_split", { flags = flags, gems = gems })
 local bounceGem = GemService.craft(crafter, "gem_morph_bounce", { flags = flags, gems = gems })
@@ -447,12 +607,25 @@ local socketPet = ProfileFactory.addPet(crafter, {
 	element_mutation = "fire",
 	level = 1,
 })
-eq(GemService.socket(crafter, socketPet.instance_id, splitGem.gem.instance_id, { flags = flags, gems = gems }).ok, true, "socket split")
+eq(
+	GemService.socket(crafter, socketPet.instance_id, splitGem.gem.instance_id, { flags = flags, gems = gems }).ok,
+	true,
+	"socket split"
+)
 local bounceOnHead = table.clone(gems.byId)
 local headBounce = table.clone(gems.byId.gem_morph_bounce)
 headBounce.slot = "head"
 bounceOnHead.gem_morph_bounce = headBounce
-eq(GemService.socket(crafter, socketPet.instance_id, bounceGem.gem.instance_id, { flags = flags, gems = { byId = bounceOnHead } }).reason, "exclusive", "exclusive morphs")
+eq(
+	GemService.socket(
+		crafter,
+		socketPet.instance_id,
+		bounceGem.gem.instance_id,
+		{ flags = flags, gems = { byId = bounceOnHead } }
+	).reason,
+	"exclusive",
+	"exclusive morphs"
+)
 local snap = CombatPipeline.forInstance(crafter, socketPet, bundle, "grass", {}, nil)
 eq(snap.projectile, "split_shot", "socketed morph reaches combat")
 
@@ -505,5 +678,68 @@ eq(granted, true, "studio vip")
 eq(buyer.vip, true, "vip bit")
 near(MarketplaceStub.coinMultiplier(buyer, products.byId.vip, flags), 1.5, "vip coins")
 eq(buyer.egg_tokens, constants.STARTER_TOKENS + 1, "session egg")
+
+-- display-base R-01/R-03 (stacked on tip; BaseHp uses PET_HP_UNIT not count×160)
+local BaseHp = shared("BaseHp")
+local DisplaySlots = shared("DisplaySlots")
+local PlayScene = shared("PlayScene")
+local StateView = shared("StateView")
+
+eq(BaseHp.PET_HP_UNIT, 80, "E-BASE-02 unit is 80")
+local showcase = ProfileFactory.new(constants)
+local lamb = ProfileFactory.addPet(
+	showcase,
+	{ pet_id = "pet_01", quality_mutation = "Normal", element_mutation = "grass", level = 1 }
+)
+local fox = ProfileFactory.addPet(
+	showcase,
+	{ pet_id = "pet_02", quality_mutation = "Normal", element_mutation = "fire", level = 1 }
+)
+local assigned, assignReason = DisplaySlots.assign(showcase, "S1", lamb.instance_id)
+eq(assigned, true, "assign S1")
+eq(assignReason, "ok", "assign ok")
+local duplicate, duplicateReason = DisplaySlots.assign(showcase, "S2", lamb.instance_id)
+eq(duplicate, false, "same pet two slots rejected")
+eq(duplicateReason, "display_occupied", "occupied reason")
+local badSlot, badReason = DisplaySlots.assign(showcase, "S9", fox.instance_id)
+eq(badSlot, false, "bad slot rejected")
+eq(badReason, "bad_slot", "bad_slot reason")
+
+local bundle = {
+	constants = constants,
+	pets = pets,
+	qualities = qualities,
+	elements = elements,
+	flags = flags,
+	materials = materials,
+	gems = gems,
+	fusions = fusions,
+	eggPools = eggPools,
+	sizeTiers = sizeTiers,
+	products = products,
+	combine = combineRules,
+}
+local l1 = BaseHp.petHp(lamb, pets.byId.pet_01, bundle)
+eq(l1, 80, "L1 Normal petHp is 80")
+local high = ProfileFactory.addPet(
+	showcase,
+	{ pet_id = "pet_01", quality_mutation = "Gold", element_mutation = "grass", level = 5 }
+)
+local highHp = BaseHp.petHp(high, pets.byId.pet_01, bundle)
+eq(highHp > 80, true, "higher level/quality raises HP")
+eq(highHp == 160, false, "not flat BASE_HP 160")
+local field = { lamb, fox }
+local sum = BaseHp.total(field, bundle)
+eq(sum, 160, "two L1 Normal = 160")
+eq(sum == constants.BASE_HP, true, "coincidentally equals old flat for 2×80 — formula still unit×n")
+local leaked = sum - 40
+eq(BaseHp.beginWave(leaked, 2), leaked, "wave 2 keeps leak")
+eq(BaseHp.beginWave(leaked, 3), leaked, "wave 3 keeps leak")
+eq(#DisplaySlots.rows(showcase), 5, "five showcase slots")
+eq(PlayScene.mode(nil), "display", "idle is display")
+eq(PlayScene.mode({ active = true, status = "fighting" }), "combat", "active is combat")
+
+ProfileFactory.removePet(showcase, lamb.instance_id)
+eq(showcase.display_slots.S1, nil, "removed pet leaves the slot")
 
 print("mvp slice ok")

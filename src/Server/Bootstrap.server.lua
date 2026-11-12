@@ -9,9 +9,12 @@ local RoguePicker = require(ReplicatedStorage.Shared.RoguePicker)
 local bundle = require(script.Parent.ConfigBundle)
 local ProfileService = require(script.Parent.ProfileService)
 local MarketplaceStub = require(script.Parent.MarketplaceStub)
+local PaidRandomPolicy = require(script.Parent.PaidRandomPolicy)
 local Analytics = require(script.Parent.Analytics)
 local Net = require(script.Parent.Net)
 local WaveRunner = require(script.Parent.WaveRunner)
+local DisplayBaseService = require(script.Parent.DisplayBaseService)
+local GuardNestService = require(script.Parent.GuardNestService)
 
 local report = ValidateConfig.check(bundle)
 if not report.ok then
@@ -24,16 +27,26 @@ for _, pet in bundle.pets.list do
 		playable += 1
 	end
 end
-print(string.format(
-	"[CutePetsVsBrainrot] config ok — %d pet slots, %d playable, map_01 x%d",
-	#bundle.pets.list,
-	playable,
-	#bundle.waves.byId.map_01.waves
-))
+print(
+	string.format(
+		"[CutePetsVsBrainrot] config ok — %d pet slots, %d playable, map_01 x%d",
+		#bundle.pets.list,
+		playable,
+		#bundle.waves.byId.map_01.waves
+	)
+)
 
 ProfileService.start(bundle)
 
-local deps = {
+local deps: any
+local policy = PaidRandomPolicy.new({
+	onChange = function(player)
+		deps.push(player)
+	end,
+})
+
+deps = {
+	policy = policy,
 	bundle = bundle,
 	profiles = ProfileService,
 	analytics = Analytics.track,
@@ -42,6 +55,20 @@ local deps = {
 }
 
 local push = Net.attach(deps)
+
+GuardNestService.install({
+	flags = bundle.flags,
+	profiles = ProfileService,
+	isInCombat = function(player)
+		return WaveRunner.isActive(player)
+	end,
+	anyCombat = function()
+		return DisplayBaseService.inCombat()
+	end,
+	onDrop = function(player)
+		deps.onEggDropped(player)
+	end,
+})
 
 MarketplaceStub.attach({
 	products = bundle.products,
@@ -78,8 +105,10 @@ local function dressSign()
 end
 
 dressSign()
+DisplayBaseService.install()
 
 local function onPlayer(player: Player)
+	policy:request(player)
 	local profile = ProfileService.load(player)
 	MarketplaceStub.syncOwnership(player, profile, {
 		products = bundle.products,
@@ -95,6 +124,7 @@ for _, player in Players:GetPlayers() do
 end
 
 Players.PlayerRemoving:Connect(function(player)
+	policy:forget(player)
 	WaveRunner.stop(player)
 	ProfileService.save(player)
 	ProfileService.forget(player)

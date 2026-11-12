@@ -21,7 +21,7 @@ local list = {
 	{
 		id = "card_range",
 		display_name = "远眺",
-		detail = "射程 +3",
+		detail = "远程射程 +3",
 		stat = { range_add = 3 },
 		enabled = true,
 		flag = "MVP_ROGUE",

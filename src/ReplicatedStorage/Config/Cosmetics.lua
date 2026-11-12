@@ -2,6 +2,10 @@
 -- Clothes / hats. Off in the prototype. stat_tiny is capped later by design; the pipeline
 -- also requires MVP_COSMETIC_STATS, which ships false.
 
+-- E-GEM-ATK-02 GT-14: source notes only. Final upgrade values are not cut here, and
+-- MVP_COSMETIC_STATS stays false.
+--   source=equip: growth base (hits harder), comes later. Not a targeting menu.
+--   source=gem:   traits (changes how you fight), see Config/Gems.lua.
 local list = {
 	{
 		id = "cos_straw_hat",

@@ -1,6 +1,7 @@
 --!strict
 -- Projectile morphs. Morph gems point here via morph_id.
--- Pierce and boomerang are reserved so exclusive groups have somewhere to grow.
+-- Boomerang is reserved so exclusive groups have somewhere to grow.
+-- rules feed CombatPipeline hit (pierce_extra, pellets, aoe_*); they never touch targeting.
 
 local list = {
 	{
@@ -26,8 +27,17 @@ local list = {
 		display_name = "贯穿",
 		projectile_type = "pierce_shot",
 		vfx = "vfx_morph_pierce",
-		rules = { pierce = 4, damage_mult = 0.85 },
-		enabled = false,
+		rules = { pierce_extra = 2, damage_mult = 0.85 },
+		enabled = true,
+		flag = "MVP_GEM_MORPHS",
+	},
+	{
+		id = "morph_aoe",
+		display_name = "溅射",
+		projectile_type = "aoe_orb",
+		vfx = "vfx_morph_aoe",
+		rules = { aoe_factor = 0.6, aoe_radius_studs = 6, damage_mult = 1 },
+		enabled = true,
 		flag = "MVP_GEM_MORPHS",
 	},
 	{

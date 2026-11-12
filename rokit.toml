@@ -1,4 +1,12 @@
 # Rokit is the maintained successor to Aftman.
 # Install: https://github.com/rojo-rbx/rokit  then `rokit install`
+# Versions are the latest non-prerelease GitHub releases as of 2026-10-17:
+#   rojo-rbx/rojo          v7.7.1   (2026-10-02)
+#   JohnnyMorganz/StyLua   v2.6.0   (2026-10-10)
+#   Kampfkarren/selene     0.32.0   (2026-10-01)
+#   lune-org/lune          v0.11.0  (2026-10-11)
 [tools]
 rojo = "rojo-rbx/rojo@7.7.1"
+stylua = "JohnnyMorganz/StyLua@2.6.0"
+selene = "Kampfkarren/selene@0.32.0"
+lune = "lune-org/lune@0.11.0"

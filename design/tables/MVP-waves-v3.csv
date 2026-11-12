@@ -1,0 +1,6 @@
+wave,hp_mult_on_top_of_0.08,minion_count_mult,written_spawn,spawn_interval_s,status
+1,1.0,1,br_sprout_lump:5,0.8,占位待Studio实测
+2,1.5,1,br_sprout_lump:3|br_moss_blob:3,0.8,占位待Studio实测
+3,2.0,1,br_puddle_hop:6,0.8,占位待Studio实测
+4,5.0,1,br_cinder_tot:4|br_pepper_roll:4,0.8,占位待Studio实测
+5,6.5,1,br_static_puff:4|br_zap_mite:6,0.8,占位待Studio实测

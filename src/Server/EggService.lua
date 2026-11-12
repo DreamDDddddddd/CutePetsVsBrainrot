@@ -10,6 +10,12 @@ end
 local Gate = ImportShared("Gate")
 local Roll = ImportShared("Roll")
 local ProfileFactory = ImportShared("ProfileFactory")
+local PaidRandomPolicy
+if script ~= nil then
+	PaidRandomPolicy = require(script.Parent.PaidRandomPolicy)
+else
+	PaidRandomPolicy = require("./PaidRandomPolicy")
+end
 
 local EggService = {}
 
@@ -38,8 +44,28 @@ function EggService.elementWeight(base: number, elementId: string, flags: { [str
 	return weight
 end
 
+-- Misses banked before the next hatch is forced Large (14 -> 15th forced).
+EggService.SIZE_PITY_FORCE_AT = 14
+EggService.SIZE_LARGE_ID = 3
+
+function EggService.clampSizePity(value: any): number
+	if type(value) ~= "number" or value ~= value then
+		return 0
+	end
+	return math.clamp(math.floor(value), 0, EggService.SIZE_PITY_FORCE_AT)
+end
+
 function EggService.hatch(profile: any, poolId: string, ctx: any): any
 	local flags = ctx.flags
+	-- E-GACHA-SHOW-02: anything not explicitly gameplay-sourced is treated as a paid random spend.
+	-- Only the exact label "gameplay" skips the gate; nil / unknown label => paid. Policy answer must be
+	-- exactly `false` to pass; nil / true / garbage => rejected before any deduction.
+	if ctx.spendSource ~= "gameplay" then
+		local blocked = PaidRandomPolicy.gateReason(ctx.paidRandomRestricted)
+		if blocked ~= nil then
+			return { ok = false, reason = blocked }
+		end
+	end
 	if not Gate.on(flags, "MVP_EGGS") then
 		return { ok = false, reason = "eggs_disabled" }
 	end
@@ -138,11 +164,38 @@ function EggService.hatch(profile: any, poolId: string, ctx: any): any
 		profile.pity[poolId] = pityCount + 1
 	end
 
+	-- E-PITY-SIZE-01: account-wide size_pity, shared by all daily pools, separate from profile.pity[pool].
+	-- Per-hatch roll; 14 misses -> the 15th is forced Large. Only size_tier is touched.
+	local sizeTierId = 2
+	local sizeForced = false
+	if ctx.sizeTiers ~= nil then
+		local sizePity = EggService.clampSizePity(profile.size_pity)
+		local tier
+		if sizePity >= EggService.SIZE_PITY_FORCE_AT then
+			tier = ctx.sizeTiers.byId[EggService.SIZE_LARGE_ID]
+			sizeForced = tier ~= nil
+		end
+		if tier == nil then
+			tier = Roll.weighted(ctx.rng, ctx.sizeTiers.list, function(row)
+				return row.weight
+			end)
+		end
+		if tier ~= nil then
+			sizeTierId = tier.id
+			if tier.id == EggService.SIZE_LARGE_ID then
+				profile.size_pity = 0
+			else
+				profile.size_pity = sizePity + 1
+			end
+		end
+	end
+
 	local instance = ProfileFactory.addPet(profile, {
 		pet_id = picked.pet.id,
 		quality_mutation = quality.id,
 		element_mutation = elementId,
 		level = 1,
+		size_tier = sizeTierId,
 	})
 	profile.stats.hatches += 1
 	return {
@@ -151,6 +204,8 @@ function EggService.hatch(profile: any, poolId: string, ctx: any): any
 		pity = profile.pity[poolId],
 		quality = quality.id,
 		element = elementId,
+		size_tier = sizeTierId,
+		size_pity_forced = sizeForced,
 	}
 end
 

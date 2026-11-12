@@ -1,0 +1,6 @@
+wave,hp_mult_on_top_of_0.08,minion_count_mult,effective_hp_mult_vs_base,orig_spawn,adjusted_spawn,adjusted_total_hp,suggested_spawn_interval_s,leak_weak,leak_typical,leak_with_pick_fusion,typical_clear_s,expected,status
+1,1.0,1,1.0,br_sprout_lump:5,br_sprout_lump:5,210,0.8,0,0,0,9.3,几乎必胜,占位待实测
+2,1.5,1,1.62,br_sprout_lump:3|br_moss_blob:3,br_sprout_lump:3|br_moss_blob:3,379,0.8,0,0,0,11.7,几乎必胜,占位待实测
+3,2.0,1,2.32,br_puddle_hop:6,br_puddle_hop:6,557,0.8,10,0,0,11.5,几乎必胜,占位待实测
+4,2.75,2,3.41,br_cinder_tot:3|br_pepper_roll:3,br_cinder_tot:6|br_pepper_roll:6,1596,0.8,36,22,4,14.5,需三选一/融合才稳,占位待实测
+5,3.5,2,4.62,br_static_puff:3|br_zap_mite:4,br_static_puff:6|br_zap_mite:8,2088,0.8,31,26,6,15.9,需三选一/融合才稳,占位待实测

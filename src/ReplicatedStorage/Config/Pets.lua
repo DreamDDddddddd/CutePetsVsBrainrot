@@ -29,6 +29,8 @@ export type PetTemplate = {
 	secondary_element: string?,
 	base_atk: number,
 	base_range: number,
+	attack_range: number?,
+	range_class: string?,
 	base_cooldown: number,
 	base_projectile: string,
 	gem_slots_max: number,
@@ -264,6 +266,14 @@ for _, row in list do
 	end
 	byId[row.id] = row
 end
+
+local DesignTables
+if script ~= nil then
+	DesignTables = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("DesignTables"))
+else
+	DesignTables = require("../Shared/DesignTables")
+end
+DesignTables.overlayPets(list, byId)
 
 return {
 	schema_version = 1,

@@ -1,0 +1,4 @@
+param,value,note
+level_growth_mult,1.18,每级攻击=base_atk*1.18^(level-1)，严格递增
+gold_mult,1.25,Gold品质倍率 >= Normal
+max_level,10,占位

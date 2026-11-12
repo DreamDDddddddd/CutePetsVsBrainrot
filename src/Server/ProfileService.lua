@@ -2,9 +2,12 @@
 
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local ProfileFactory = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ProfileFactory"))
+local DisplaySlots = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("DisplaySlots"))
+local SaveStore = require(script.Parent.SaveStore)
 local MarketplaceStub = require(script.Parent.MarketplaceStub)
 
 local ProfileService = {}
@@ -12,6 +15,7 @@ local cache: { [Player]: any } = {}
 local bundleRef: any = nil
 local store: any = nil
 local storeKnown = false
+local saverObj: any = nil
 
 local function getStore(): any
 	if storeKnown then
@@ -19,7 +23,7 @@ local function getStore(): any
 	end
 	storeKnown = true
 	local ok, result = pcall(function()
-		return DataStoreService:GetDataStore("CutePetsVsBrainrot_Profile_v1")
+		return DataStoreService:GetDataStore(SaveStore.STORE_NAME)
 	end)
 	if ok then
 		store = result
@@ -27,18 +31,11 @@ local function getStore(): any
 	return store
 end
 
-local function pack(data: any): any
-	return {
-		coins = data.coins,
-		egg_tokens = data.egg_tokens,
-		vip = data.vip == true,
-		pets = data.pets,
-		materials = data.materials,
-		gems = data.gems,
-		pity = data.pity,
-		seq = data.seq,
-		stats = data.stats,
-	}
+local function saver(): any
+	if saverObj == nil then
+		saverObj = SaveStore.new(getStore(), HttpService:GenerateGUID(false), os.time)
+	end
+	return saverObj
 end
 
 local function starter(bundle: any): any
@@ -59,17 +56,8 @@ local function starter(bundle: any): any
 	return profile
 end
 
-local function hydrate(saved: any): any
-	saved.log = {}
-	saved.coins = saved.coins or 0
-	saved.egg_tokens = saved.egg_tokens or 0
-	saved.pets = saved.pets or {}
-	saved.materials = saved.materials or {}
-	saved.gems = saved.gems or {}
-	saved.pity = saved.pity or {}
-	saved.seq = saved.seq or 1
-	saved.stats = saved.stats or { matches = 0, hatches = 0, fuses = 0, combines = 0 }
-	return saved
+local function userKey(player: Player): string
+	return "p_" .. tostring(player.UserId)
 end
 
 function ProfileService.start(bundle: any)
@@ -86,37 +74,29 @@ function ProfileService.load(player: Player): any
 		return existing
 	end
 	local data = nil
-	local ds = getStore()
-	if ds then
-		local ok, result = pcall(function()
-			return ds:GetAsync("p_" .. tostring(player.UserId))
-		end)
-		if ok and type(result) == "table" and type(result.pets) == "table" then
-			data = hydrate(result)
-		end
-	end
+	-- Unpublished build: only schema 2 (key CutePetsVsBrainrot_Profile_v2) is read; old v1 ignored.
+	data = saver().load(userKey(player))
 	if data == nil then
 		data = starter(bundleRef)
 	end
 	if data.vip == true then
 		MarketplaceStub.grantVip(data, bundleRef.products.byId.vip)
 	end
+	DisplaySlots.sanitize(data)
 	cache[player] = data
 	return data
 end
 
 function ProfileService.save(player: Player)
 	local data = cache[player]
-	local ds = getStore()
-	if data == nil or ds == nil then
+	if data == nil then
 		return
 	end
-	pcall(function()
-		ds:SetAsync("p_" .. tostring(player.UserId), pack(data))
-	end)
+	saver().save(userKey(player), data)
 end
 
 function ProfileService.forget(player: Player)
+	saver().release(userKey(player))
 	cache[player] = nil
 end
 

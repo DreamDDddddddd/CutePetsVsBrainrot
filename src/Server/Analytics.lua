@@ -5,7 +5,30 @@
 local Analytics = {}
 
 function Analytics.track(eventName: string, detail: any)
-	print(string.format("[CutePetsVsBrainrot] %s %s", eventName, tostring(detail)))
+	local text = tostring(detail)
+	if type(detail) == "table" then
+		local parts = {}
+		for _, key in
+			{
+				"user_id",
+				"map_id",
+				"match_duration_sec",
+				"waves",
+				"pet_id",
+				"size_tier",
+				"size_pity_forced",
+				"rarity",
+				"quality",
+				"sell_value",
+			}
+		do
+			if detail[key] ~= nil then
+				table.insert(parts, key .. "=" .. tostring(detail[key]))
+			end
+		end
+		text = table.concat(parts, " ")
+	end
+	print(string.format("[CutePetsVsBrainrot] %s %s", eventName, text))
 end
 
 return Analytics

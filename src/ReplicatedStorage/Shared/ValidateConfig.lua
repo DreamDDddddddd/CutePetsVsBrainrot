@@ -60,6 +60,22 @@ function ValidateConfig.check(bundle: any): { ok: boolean, errors: { string } }
 	if (pets.sixMonthCapacity or 0) < 80 then
 		push("pets.sixMonthCapacity must be >= 80")
 	end
+	if bundle.rarityHpMult ~= nil then
+		for _, rarityId in { "Common", "Rare", "Epic", "Legendary", "Mythic" } do
+			local row = bundle.rarityHpMult.byId and bundle.rarityHpMult.byId[rarityId]
+			if row == nil then
+				push("rarityHpMult missing " .. rarityId)
+			elseif type(row.rarity_mult) ~= "number" or row.rarity_mult <= 0 or row.rarity_mult > 10 then
+				push("rarityHpMult " .. rarityId .. " rarity_mult must be a number in (0,10]")
+			end
+		end
+	end
+	if bundle.weightHp ~= nil then
+		local k = bundle.weightHp.weight_k
+		if type(k) ~= "number" or k < 0 or k > 5 then
+			push("weightHp.weight_k must be a number in [0,5]")
+		end
+	end
 	local seen: { [string]: boolean } = {}
 	local playable = 0
 	for index, pet in pets.list do
@@ -73,6 +89,15 @@ function ValidateConfig.check(bundle: any): { ok: boolean, errors: { string } }
 		end
 		if bundle.rarities.byId[pet.rarity] == nil then
 			push("pet " .. pet.id .. " rarity " .. tostring(pet.rarity))
+		end
+		local multipliers = if bundle.constants then bundle.constants.RARITY_UPGRADE_MULT else nil
+		if multipliers ~= nil and multipliers[pet.rarity] == nil then
+			push("pet " .. pet.id .. " rarity " .. tostring(pet.rarity) .. " has no upgrade cost multiplier")
+		end
+		if
+			pet.weight_norm ~= nil and (type(pet.weight_norm) ~= "number" or pet.weight_norm < 0 or pet.weight_norm > 1)
+		then
+			push("pet " .. pet.id .. " weight_norm must be a number in [0,1]")
 		end
 		if bundle.elements.byId[pet.element_default] == nil then
 			push("pet " .. pet.id .. " element " .. tostring(pet.element_default))
@@ -127,6 +152,18 @@ function ValidateConfig.check(bundle: any): { ok: boolean, errors: { string } }
 		if type(gem.slot) ~= "string" or type(gem.tags) ~= "table" then
 			push("gem " .. gem.id .. " needs slot and tags")
 		end
+		if gem.enabled and (type(gem.desc) ~= "string" or gem.desc == "") then
+			push("gem " .. gem.id .. " needs a kids-readable desc")
+		end
+		if gem.desc and (string.find(gem.desc, "索敌", 1, true) or string.find(gem.desc, "First", 1, true)) then
+			push("gem " .. gem.id .. " desc must not teach target switching")
+		end
+		if gem.stats and gem.stats.warp_proc_chance and gem.elite_note == nil then
+			push("gem " .. gem.id .. " control needs elite_note")
+		end
+	end
+	if bundle.gems.traits == nil or bundle.gems.traits.targeting_player_menu ~= false then
+		push("gems.traits.targeting_player_menu must be false")
 	end
 
 	for _, setRow in bundle.gemSets.list do
@@ -159,7 +196,11 @@ function ValidateConfig.check(bundle: any): { ok: boolean, errors: { string } }
 	end
 
 	for _, event in bundle.worldEvents.list do
-		if type(event.combat_modifiers) ~= "table" or type(event.drop_modifiers) ~= "table" or type(event.egg_weight_modifiers) ~= "table" then
+		if
+			type(event.combat_modifiers) ~= "table"
+			or type(event.drop_modifiers) ~= "table"
+			or type(event.egg_weight_modifiers) ~= "table"
+		then
 			push("world event " .. tostring(event.id) .. " modifier arrays")
 		end
 		if event.flag ~= "MVP_WORLD_EVENTS" then
@@ -212,7 +253,11 @@ function ValidateConfig.check(bundle: any): { ok: boolean, errors: { string } }
 				push("coin summary mismatch " .. enemy.id)
 			end
 			if enemy.capturable then
-				if captureRoll == nil or captureRoll.id ~= enemy.capture_id or summary.capture_id ~= enemy.capture_id then
+				if
+					captureRoll == nil
+					or captureRoll.id ~= enemy.capture_id
+					or summary.capture_id ~= enemy.capture_id
+				then
 					push("capture mismatch " .. enemy.id)
 				end
 			elseif captureRoll ~= nil or summary.capture_id ~= nil then
@@ -249,8 +294,37 @@ function ValidateConfig.check(bundle: any): { ok: boolean, errors: { string } }
 	end
 
 	for _, cosmetic in bundle.cosmetics.list do
-		if type(cosmetic.slot) ~= "string" or type(cosmetic.stat_tiny) ~= "table" or type(cosmetic.tradeable) ~= "boolean" then
+		if
+			type(cosmetic.slot) ~= "string"
+			or type(cosmetic.stat_tiny) ~= "table"
+			or type(cosmetic.tradeable) ~= "boolean"
+		then
 			push("cosmetic " .. tostring(cosmetic.id) .. " shape")
+		end
+	end
+
+	local sizeTiers = bundle.sizeTiers
+	if sizeTiers == nil then
+		push("sizeTiers missing")
+	else
+		if #sizeTiers.list < 3 then
+			push("sizeTiers need >= 3 visual bands (placeholder; daily-egg 2-band TBD)")
+		end
+		for _, row in sizeTiers.list do
+			if type(row.id) ~= "number" or type(row.weight) ~= "number" or row.weight <= 0 then
+				push("sizeTier " .. tostring(row.id) .. " weight")
+			end
+			if type(row.value_mult) ~= "number" or row.value_mult <= 0 then
+				push("sizeTier " .. tostring(row.id) .. " value_mult must be > 0")
+			end
+			local b = row.battle_scale
+			local d = row.display_scale
+			if type(b) ~= "number" or b < 0.6 - 1e-9 or b > 1.8 + 1e-9 then
+				push("sizeTier " .. tostring(row.id) .. " battle_scale out of 0.6..1.8")
+			end
+			if type(d) ~= "number" or d < 0.6 - 1e-9 or d > 1.8 + 1e-9 then
+				push("sizeTier " .. tostring(row.id) .. " display_scale out of 0.6..1.8")
+			end
 		end
 	end
 

@@ -1,0 +1,16 @@
+# StyLua 2.6. Key names match `stylua --help` and the StyLua README.
+# src/ is already tab-indented Luau, so indent and syntax follow that.
+# Other values are the StyLua defaults. This file does not reformat sources.
+syntax = "Luau"
+column_width = 120
+line_endings = "Unix"
+indent_type = "Tabs"
+indent_width = 4
+quote_style = "AutoPreferDouble"
+call_parentheses = "Always"
+collapse_simple_statement = "Never"
+space_after_function_names = "Never"
+block_newline_gaps = "Never"
+
+[sort_requires]
+enabled = false
