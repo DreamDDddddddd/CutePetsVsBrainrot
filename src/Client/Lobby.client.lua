@@ -1039,12 +1039,34 @@ eggAskButton.Size = UDim2.fromOffset(44, 36)
 eggAskButton.Position = UDim2.fromOffset(0, 0)
 eggAskButton.ZIndex = 9
 
--- Pets drawer
+-- Pets drawer. Squad stays pinned above the scroll so the collection cannot cover it.
+local squadBar = Instance.new("Frame")
+squadBar.Name = "SquadBar"
+squadBar.BackgroundTransparency = 1
+squadBar.Position = UDim2.fromOffset(8, HudSafe.MIN_TOUCH_PX)
+squadBar.Size = UDim2.new(1, -16, 0, 86)
+squadBar.ZIndex = 6
+squadBar.Parent = drawers.pets
+local squadTitle = label(squadBar, "出战槽 0/6", 0, GOLD, 18, 13)
+local squadRow = Instance.new("Frame")
+squadRow.Name = "SquadRow"
+squadRow.BackgroundTransparency = 1
+squadRow.Position = UDim2.fromOffset(0, 22)
+squadRow.Size = UDim2.new(1, 0, 0, 58)
+squadRow.Parent = squadBar
+local squadLayout = Instance.new("UIListLayout")
+squadLayout.FillDirection = Enum.FillDirection.Horizontal
+squadLayout.Padding = UDim.new(0, 4)
+squadLayout.SortOrder = Enum.SortOrder.LayoutOrder
+squadLayout.Parent = squadRow
+petsBody.Position = UDim2.fromOffset(0, HudSafe.MIN_TOUCH_PX + 86)
+petsBody.Size = UDim2.new(1, 0, 1, -(HudSafe.MIN_TOUCH_PX + 86))
+
 local levelAction = "idle"
 local fireCombine: () -> ()
-local petPreview = host(petsBody, 0)
-local levelCostLabel = label(petsBody, "", 1, GOLD, 22, 14)
-local levelButton = button(petsBody, "升级选中的宠物", 1, CREAM, function()
+local petPreview = host(petsBody, 1)
+local levelCostLabel = label(petsBody, "", 2, GOLD, 22, 14)
+local levelButton = button(petsBody, "升级选中的宠物", 3, CREAM, function()
 	if levelAction == "need" then
 		clientHint = "需要4只同种"
 		hint.Text = clientHint
@@ -1062,9 +1084,9 @@ local levelButton = button(petsBody, "升级选中的宠物", 1, CREAM, function
 		fire("LevelPet", { instanceId = id })
 	end
 end)
-local petsFrame = host(petsBody, 2)
+local petsFrame = host(petsBody, 4)
 -- GS2-07/08: 出率来源 for the selected pet. Rows come from EggOdds.codex (which calls EggOdds.view).
-local petCodexHost = host(petsBody, 3)
+local petCodexHost = host(petsBody, 5)
 local petCodexOpen = false
 local function refreshPetCodex()
 	clearHost(petCodexHost)
@@ -1157,8 +1179,9 @@ fuseTabRow.FillDirection = Enum.FillDirection.Horizontal
 fuseTabRow.Padding = UDim.new(0, 6)
 fuseTabRow.SortOrder = Enum.SortOrder.LayoutOrder
 fuseTabRow.Parent = fuseTabBar
-local traitFrame = host(fuseBody, 2)
-local combineFrame = host(fuseBody, 3)
+local traitFrame = host(fuseBody, 3)
+local combineFrame = host(fuseBody, 2)
+fuseTabBar.Visible = false
 
 local function resetFuseFlow()
 	fuseMaterial = nil
@@ -1170,8 +1193,9 @@ local function setFuseTab(tab: string)
 		resetFuseFlow() -- crossing paths always restarts the flow (TT-12)
 	end
 	fuseTab = tab
-	traitFrame.Visible = tab == "trait"
-	combineFrame.Visible = tab == "combine"
+	-- Both paths stay on screen. Tabs no longer hide the other confirm button.
+	traitFrame.Visible = true
+	combineFrame.Visible = true
 	for id, widget in fuseTabButtons do
 		widget.BackgroundColor3 = if id == tab then GOLD else CREAM
 	end
@@ -1186,11 +1210,12 @@ for index, entry in TraitFuse.TABS do
 	fuseTabButtons[entry[1]] = widget
 end
 
+label(traitFrame, "特点融合", 0, GOLD, 22, 16)
 local traitSelected = label(traitFrame, "", 1, MUTED, 20, 13)
 local traitOptions = host(traitFrame, 2)
 local traitCompare = label(traitFrame, "", 3, GOLD, 20, 14)
 local traitBlocked = label(traitFrame, "", 4, MUTED, 18, 13)
-local traitOpenButton = button(traitFrame, "确认融合…", 5, CREAM, function()
+local traitOpenButton = button(traitFrame, "确认特点融合", 5, CREAM, function()
 	if fuseMaterial ~= nil then
 		fuseConfirming = true
 		render()
@@ -1220,8 +1245,10 @@ button(traitFrame, "拆掉融合", 7, CREAM, function()
 	end
 end)
 
-button(combineFrame, "四只合成金宠", 1, CREAM, fireCombine)
-local combinePreview = label(combineFrame, "", 2, MUTED, 20, 13)
+button(combineFrame, "四只合成金宠", 4, CREAM, fireCombine)
+local combinePreview = label(combineFrame, "任意等级可合 · 产出等级=材料最高", 3, MUTED, 40, 13)
+local combineSlots = host(combineFrame, 1)
+label(combineFrame, "4合1", 0, GOLD, 22, 16)
 setFuseTab("trait")
 
 -- More drawer
@@ -1698,6 +1725,9 @@ render = function()
 		LevelPresentation.upgradeControl(selected, state.coins, LevelPresentation.sameKindCount(state.pets, selected))
 	levelAction = control.action
 	levelButton.Text = control.text
+	if control.action == "level" and selected ~= nil and type(selected.nextLevelCost) == "number" then
+		levelButton.Text = string.format("升级 %d", selected.nextLevelCost)
+	end
 	levelButton.Active = control.enabled
 	levelButton.AutoButtonColor = control.enabled
 	levelButton.BackgroundColor3 = if control.enabled then CREAM else MUTED
@@ -1791,21 +1821,88 @@ render = function()
 	traitPay.Text = fuseView.payText or ""
 	traitWarn.Text = fuseView.warning or ""
 	traitWarn.Visible = fuseView.warning ~= nil
+	clearHost(combineSlots)
 	local previewText = "任意等级可合 · 产出等级=材料最高"
+	local materialPets = {}
 	if selected ~= nil then
 		local ids = combineIds(selected)
-		if #ids >= 4 then
-			local top = 0
-			for _, pet in state.pets do
-				if table.find(ids, pet.instanceId) then
-					top = math.max(top, pet.level)
+		local top = 0
+		local topName = selected.displayName
+		for _, pet in state.pets do
+			if table.find(ids, pet.instanceId) then
+				table.insert(materialPets, pet)
+				if pet.level >= top then
+					top = pet.level
+					topName = pet.displayName
 				end
 			end
-			previewText = string.format("任意等级可合 · 产出 Lv %d（材料最高）", top)
+		end
+		if #materialPets >= 4 then
+			previewText = string.format("金 · %s  Lv %d\n任意等级可合 · 产出等级=材料最高", topName, top)
+		end
+	end
+	for slot = 1, 4 do
+		local pet = materialPets[slot]
+		local chip = Instance.new("TextButton")
+		chip.LayoutOrder = slot
+		chip.Size = UDim2.new(1, 0, 0, 32)
+		chip.AutoButtonColor = pet ~= nil
+		chip.Font = Enum.Font.GothamBold
+		chip.TextSize = 13
+		chip.TextXAlignment = Enum.TextXAlignment.Left
+		chip.TextColor3 = if pet ~= nil then INK else MUTED
+		chip.BackgroundColor3 = if pet ~= nil then elementTint(pet.element) else Color3.fromRGB(36, 42, 52)
+		chip.Text = if pet ~= nil
+			then string.format("  %s  Lv %d", pet.displayName, pet.level)
+			else "  空"
+		chip.Parent = combineSlots
+		corner(chip, 6)
+		if pet ~= nil then
+			chip.MouseButton1Click:Connect(function()
+				selectedPet = pet.instanceId
+				render()
+			end)
 		end
 	end
 	combinePreview.Text = previewText
 	moreSelected.Text = selectedText
+
+	for _, child in squadRow:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	local fieldedPets = {}
+	for _, pet in state.pets do
+		if type(state.squad) == "table" and state.squad[pet.instanceId] == true then
+			table.insert(fieldedPets, pet)
+			if #fieldedPets >= 6 then
+				break
+			end
+		end
+	end
+	squadTitle.Text = string.format("出战槽 %d/6", #fieldedPets)
+	for slot = 1, 6 do
+		local pet = fieldedPets[slot]
+		local chip = Instance.new("TextButton")
+		chip.LayoutOrder = slot
+		chip.Size = UDim2.new(1 / 6, -4, 1, 0)
+		chip.AutoButtonColor = pet ~= nil
+		chip.Font = Enum.Font.GothamBold
+		chip.TextSize = 11
+		chip.TextWrapped = true
+		chip.TextColor3 = if pet ~= nil then INK else MUTED
+		chip.BackgroundColor3 = if pet ~= nil then elementTint(pet.element) else Color3.fromRGB(36, 42, 52)
+		chip.Text = if pet ~= nil then pet.displayName else "空位"
+		chip.Parent = squadRow
+		corner(chip, 6)
+		if pet ~= nil then
+			chip.MouseButton1Click:Connect(function()
+				selectedPet = pet.instanceId
+				render()
+			end)
+		end
+	end
 
 	clear(petsFrame)
 	local petTitle = Instance.new("TextLabel")
@@ -1816,7 +1913,7 @@ render = function()
 	petTitle.TextSize = 14
 	petTitle.TextXAlignment = Enum.TextXAlignment.Left
 	petTitle.TextColor3 = GOLD
-	petTitle.Text = "宠物（点选取）"
+	petTitle.Text = "收藏"
 	petTitle.Parent = petsFrame
 	local function formationLine(text: string, lineOrder: number)
 		local line = Instance.new("TextLabel")
@@ -1842,7 +1939,7 @@ render = function()
 	for index, pet in state.pets do
 		local fusion = if pet.fusionName then "  融合" .. pet.fusionName else ""
 		local fielded = type(state.squad) == "table" and state.squad[pet.instanceId] == true
-		local onField = if fielded then "  · 上场" else ""
+		local onField = if fielded then "  上场中" else ""
 		local text = string.format(
 			"%s  %s·%s  %s%s%s",
 			pet.displayName,
