@@ -1492,7 +1492,7 @@ local function applyWorldNests(inc: any)
 	for i = 1, 2 do
 		local slot = inc and inc.slots and inc.slots[i]
 		local nest = box:FindFirstChild("HomeIncubator_" .. tostring(i))
-		local board = nest and nest:FindFirstChild("HomeIncubatorState")
+		local board = nest and nest:FindFirstChild("HomeIncubatorState", true)
 		local text = board and board:FindFirstChild("Text")
 		local held = box:FindFirstChild("HomeIncubatorEgg_" .. tostring(i))
 		local occupied = slot ~= nil and slot.state ~= "empty"
@@ -1594,7 +1594,7 @@ task.spawn(function()
 				local lobby = Workspace:FindFirstChild("Lobby")
 				local box = lobby and lobby:FindFirstChild("HomeGraybox")
 				local nest = box and box:FindFirstChild("HomeIncubator_" .. tostring(i))
-				local board = nest and nest:FindFirstChild("HomeIncubatorState")
+				local board = nest and nest:FindFirstChild("HomeIncubatorState", true)
 				local text = board and board:FindFirstChild("Text")
 				if text ~= nil and text:IsA("TextLabel") then
 					text.Text = "孵化中 " .. tostring(shown) .. "s"

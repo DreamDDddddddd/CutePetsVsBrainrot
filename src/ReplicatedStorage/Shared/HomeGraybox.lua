@@ -189,19 +189,58 @@ local function at(x: number, y: number, z: number): CFrame
 	return CFrame.new(x, y, z)
 end
 
--- Short wide bowl. Cylinder length is Size.X; tip it upright.
-local function bowl(parent: Instance, name: string, x: number, z: number, diameter: number, color: Color3): Part
-	local height = 1.15
-	local part = mk(
+-- Cream pad top is the bearing under the display row. Incubator nests sit off that pad.
+local function supportY(x: number, z: number): number
+	local onPad = math.abs(x) <= 26 and math.abs(z - HomeGraybox.PEN_Z) <= 17
+	return if onPad then 0.84 else 0.55
+end
+
+local function uprightDisc(parent: Instance, name: string, diameter: number, height: number, x: number, y: number, z: number, color: Color3): Part
+	return mk(
 		parent,
 		name,
 		Vector3.new(height, diameter, diameter),
-		at(x, 0.55 + height / 2, z) * CFrame.Angles(0, 0, math.rad(90)),
+		at(x, y, z) * CFrame.Angles(0, 0, math.rad(90)),
 		color,
 		Enum.PartType.Cylinder,
 		Enum.Material.SmoothPlastic
 	)
-	return part
+end
+
+-- One bowl is 18 ordinary parts: foot, floor, eight walls, eight rim segments.
+local function bowl(parent: Instance, name: string, x: number, z: number, diameter: number, color: Color3): Model
+	local model = Instance.new("Model")
+	model.Name = name
+	model.Parent = parent
+	local y0 = supportY(x, z)
+	local incubating = diameter > 6.5
+	local footD = if incubating then 3.00 else 2.60
+	local footH = if incubating then 0.40 else 0.35
+	local baseD = if incubating then 6.33 else 5.45
+	local baseH = if incubating then 0.45 else 0.40
+	local wall = if incubating then Vector3.new(2.590, 1.20, 0.60) else Vector3.new(2.230, 1.05, 0.55)
+	local rim = if incubating then Vector3.new(2.755, 0.35, 0.55) else Vector3.new(2.373, 0.30, 0.48)
+	local wallR = if incubating then 2.826 else 2.417
+	local rimR = if incubating then 3.051 else 2.624
+	local wallY = y0 + if incubating then 1.45 else 1.275
+	local rimY = y0 + if incubating then 2.225 else 1.95
+	local foot = uprightDisc(model, name .. "_Foot", footD, footH, x, y0 + footH / 2, z, color)
+	local base = uprightDisc(model, name .. "_Base", baseD, baseH, x, y0 + (if incubating then 0.625 else 0.55), z, color)
+	model.PrimaryPart = base
+	foot.Name = name .. "_Foot"
+	for k = 0, 7 do
+		local theta = math.rad(22.5 + 45 * k)
+		local rx = math.cos(theta)
+		local rz = math.sin(theta)
+		local tx = -math.sin(theta)
+		local tz = math.cos(theta)
+		local tangent = Vector3.new(tx, 0, tz)
+		local radial = Vector3.new(rx, 0, rz)
+		local up = Vector3.new(0, 1, 0)
+		mk(model, name .. "_Wall" .. tostring(k), wall, CFrame.fromMatrix(Vector3.new(x + rx * wallR, wallY, z + rz * wallR), tangent, up, radial), color)
+		mk(model, name .. "_Rim" .. tostring(k), rim, CFrame.fromMatrix(Vector3.new(x + rx * rimR, rimY, z + rz * rimR), tangent, up, radial), color)
+	end
+	return model
 end
 
 local function egg(parent: Instance, name: string, x: number, y: number, z: number, scale: number, color: Color3)
@@ -401,14 +440,25 @@ function HomeGraybox.install()
 	local nestColor = { BOWL, BOWL_EMPTY }
 	for slot = 1, 2 do
 		local nest = bowl(folder, "HomeIncubator_" .. tostring(slot), HomeGraybox.INCUBATOR_X, nestZ[slot], 7.2, nestColor[slot])
-		local held = egg(folder, "HomeIncubatorEgg_" .. tostring(slot), HomeGraybox.INCUBATOR_X, 2.5, nestZ[slot], 1.15, EGG)
+		local floorY = supportY(HomeGraybox.INCUBATOR_X, nestZ[slot]) + 0.85
+		local eggScale = 1.15
+		local held = egg(
+			folder,
+			"HomeIncubatorEgg_" .. tostring(slot),
+			HomeGraybox.INCUBATOR_X,
+			floorY + (2.3 * eggScale) / 2,
+			nestZ[slot],
+			eggScale,
+			EGG
+		)
 		held.Transparency = 1
+		local anchor = nest.PrimaryPart or nest:FindFirstChildWhichIsA("BasePart")
 		local board = Instance.new("BillboardGui")
 		board.Name = "HomeIncubatorState"
 		board.Size = UDim2.fromOffset(96, 28)
-		board.StudsOffset = Vector3.new(0, 4.4, 0)
+		board.StudsOffset = Vector3.new(0, 3.2, 0)
 		board.AlwaysOnTop = false
-		board.Parent = nest
+		board.Parent = anchor
 		local text = Instance.new("TextLabel")
 		text.Name = "Text"
 		text.BackgroundTransparency = 1
@@ -424,7 +474,25 @@ function HomeGraybox.install()
 	-- Low wooden egg stall, opening toward the south entry. Same yard, not a second pen.
 	local stallX = HomeGraybox.STALL_X
 	local stallZ = HomeGraybox.STALL_Z
-	local counter = mk(folder, "HomeEggStall", Vector3.new(6.4, 1.7, 2.4), at(stallX, 1.55, stallZ), WOOD, nil, Enum.Material.Wood)
+	local topY = 2.40
+	local footY = supportY(stallX, stallZ)
+	local legTop = topY - 0.30
+	local legH = legTop - footY
+	local top = mk(folder, "HomeEggStall", Vector3.new(6.40, 0.30, 2.40), at(stallX, topY - 0.15, stallZ), WOOD, nil, Enum.Material.Wood)
+	for _, sx in { -3, 3 } do
+		for _, sz in { -1, 1 } do
+			mk(
+				folder,
+				"HomeEggStallLeg",
+				Vector3.new(0.40, legH, 0.40),
+				at(stallX + sx, (legTop + footY) / 2, stallZ + sz),
+				WOOD,
+				nil,
+				Enum.Material.Wood
+			)
+		end
+	end
+	mk(folder, "HomeEggStallApron", Vector3.new(6.00, 0.90, 0.16), at(stallX, topY - 0.70, stallZ + 1.12), WOOD, nil, Enum.Material.Wood)
 	mk(folder, "HomeEggStallBack", Vector3.new(6.4, 1.15, 0.35), at(stallX, 2.55, stallZ - 1.15), WOOD, nil, Enum.Material.Wood)
 	mk(
 		folder,
@@ -457,7 +525,7 @@ function HomeGraybox.install()
 	prompt.ObjectText = "日常蛋"
 	prompt.MaxActivationDistance = 14
 	prompt.RequiresLineOfSight = false
-	prompt.Parent = counter
+	prompt.Parent = top
 end
 
 -- Readable stand-in on a courtyard pad. Does not move combat coordinates.

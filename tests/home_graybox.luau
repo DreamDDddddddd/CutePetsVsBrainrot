@@ -91,6 +91,12 @@ do
 		if string.find(src, "HomeEggStall", 1, true) == nil then
 			fail("egg stall missing")
 		end
+		if string.find(src, "Vector3.new(6.40, 0.30, 2.40)", 1, true) == nil then
+			fail("stall top is not the thin tabletop")
+		end
+		if string.find(src, "Vector3.new(6.4, 1.7, 2.4)", 1, true) ~= nil then
+			fail("solid stall counter is still built")
+		end
 		if string.find(src, "本蛋各结果概率", 1, true) ~= nil then
 			fail("stall source pastes the full odds title")
 		end

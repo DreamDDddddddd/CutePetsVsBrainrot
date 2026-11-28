@@ -45,6 +45,16 @@
 | JD-06 战斗中 | 部分（未实机验） | 院内垫上占位宠见 BL-COMBAT-03，不是六根色板，也没有把上场数改成 5。弹道仍从逻辑 z=18 发出，和看得见的院内宠不是同一点。弹道首秒未手点。三选一在画面底部。约 3 秒行程未改。 |
 | JD-07 结算 | 部分（未实机验） | 胜/败各有一行「本局胜利/失败」和「正在回大厅」。回大厅仍是原来的短等待后传送回南侧院子，没有新结算系统，也没有改奖励。未手点。 |
 
+## E-PLAY-MODEL-01（相对 `8dd2560675bab40f2e090714fa70fdc73198becd`）
+
+按已审零件表，把实心柜台和实心碗圆柱换成普通 Part。没有改 `STALL_*`、`INCUBATOR_X`、`DISPLAY_Z`、`LIP_Z`、`SPAWN_Z`、车道宽、窝数、院垫数、`PET_Z`、镜头或弹道。Studio / 窄屏 / 实机未验。
+
+本刀文件：`src/ReplicatedStorage/Shared/HomeGraybox.lua`、`src/Client/Lobby.client.lua`、`tests/home_graybox.luau`、`docs/e-play-baseline-01.md`。
+
+蛋摊：`HomeEggStall` 现在是厚 0.30 的柜面，顶仍在世界 y=2.40，占地仍 6.4×2.4。四条腿落在奶油垫顶（约 0.84），没有按示意 0.70 穿进垫里。另加南围裙板。北背板、木座、日常蛋、南招牌留着，招牌仍是 `SurfaceGui.Face=Back`。`HomeEggStallPrompt` 改挂在新柜面 `HomeEggStall` 上，文案和距离没改。
+
+碗窝：每个窝 18 个普通 Part（短足、窝心底盘、八段壁、八段沿）。展示外径 6.2，落在奶油垫上；孵化外径 7.2，落在垫外草地，底仍约 0.55。数量和 x/z 没变。孵化状态牌挂在 `HomeIncubator_N` 这个 Model 里的底盘 `HomeIncubator_N_Base` 上，不再挂已删的实心圆柱。空闲蛋仍隐藏；可见蛋的底贴着窝心面。
+
 ## E-PLAY-PANEL-01（相对 `53874e2895329d22558cff9df67d09c6b6e55055`）
 
 对照已审开战 / 三选一 / 结算层次，只补和现稿不一致的两处。没有改镜头、`PET_Z`、弹道起点、指示线、行程、数值、掉率或波次。没有重写蛋摊、宠物抽屉、融合抽屉，也没有做「换下」。SP-06A 不在本刀。Studio / 窄屏 / 实机未验，下面各项都不标过关。
