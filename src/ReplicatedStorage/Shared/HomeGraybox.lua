@@ -31,6 +31,9 @@ HomeGraybox.COMBAT_EYE_Z = 66
 HomeGraybox.COMBAT_LOOK_Y = 2
 HomeGraybox.COMBAT_LOOK_Z = 16
 HomeGraybox.YARD_COUNT = 6
+-- Right of the lane, in the south yard, in front of the entry spawn. Not a new camera.
+HomeGraybox.STALL_X = 18
+HomeGraybox.STALL_Z = 66
 
 local DISPLAY_X = { S1 = -16, S2 = -8, S3 = 0, S4 = 8, S5 = 16 }
 
@@ -54,6 +57,22 @@ function HomeGraybox.yardSlot(index: number): (number, number)
 	local xs = { -6, -3.6, -1.2, 1.2, 3.6, 6 }
 	local zs = { 51.0, 50.2, 49.6, 49.6, 50.2, 51.0 }
 	return xs[i], zs[i]
+end
+
+-- Counter plaque only: up to three quality lines. Not the full odds table.
+function HomeGraybox.qualitySummary(rows: { any }): string
+	local parts = {}
+	local limit = math.min(3, #rows)
+	for i = 1, limit do
+		local row = rows[i]
+		if type(row) == "table" and type(row.name) == "string" and type(row.pctText) == "string" then
+			table.insert(parts, row.name .. " " .. row.pctText)
+		end
+	end
+	if #parts == 0 then
+		return "日常蛋"
+	end
+	return table.concat(parts, " · ")
 end
 
 -- Pure check used by the offline test. `anchors` are the live lane numbers.
@@ -99,6 +118,12 @@ function HomeGraybox.audit(anchors: {
 		if slotZ <= HomeGraybox.LIP_Z then
 			table.insert(problems, "yard pad is not south of the base lip")
 		end
+	end
+	if HomeGraybox.STALL_X <= HomeGraybox.LANE_WIDTH / 2 then
+		table.insert(problems, "egg stall sits on the lane")
+	end
+	if HomeGraybox.STALL_Z <= HomeGraybox.LIP_Z or HomeGraybox.STALL_Z >= HomeGraybox.SPAWN_Z then
+		table.insert(problems, "egg stall is outside the entry view of the yard")
 	end
 	return problems
 end
@@ -185,6 +210,29 @@ local function egg(parent: Instance, name: string, x: number, y: number, z: numb
 	mesh.MeshType = Enum.MeshType.Sphere
 	mesh.Parent = part
 	return part
+end
+
+local function starterQualityLine(): string
+	if game == nil then
+		return "日常蛋"
+	end
+	local ok, line = pcall(function()
+		local rs = game:GetService("ReplicatedStorage")
+		local EggOdds = require(rs:WaitForChild("Shared"):WaitForChild("EggOdds"))
+		local config = rs:WaitForChild("Config")
+		local view = EggOdds.view({
+			eggPools = require(config:WaitForChild("EggPools")),
+			pets = require(config:WaitForChild("Pets")),
+			rarities = require(config:WaitForChild("Rarities")),
+			qualities = require(config:WaitForChild("Qualities")),
+			sizeTiers = require(config:WaitForChild("SizeTiers")),
+		}, "starter", 0, 0)
+		return HomeGraybox.qualitySummary(view.qualityRows)
+	end)
+	if ok and type(line) == "string" and line ~= "" then
+		return line
+	end
+	return "日常蛋"
 end
 
 function HomeGraybox.install()
@@ -348,11 +396,68 @@ function HomeGraybox.install()
 	egg(folder, "HomeWorldEggB", 11, 2.05, 69, 0.95, EGG)
 	egg(folder, "HomeWorldEggC", 2, 1.9, 64, 0.8, EGG_DIM)
 
-	-- Two incubator bowls on the west edge. One holds an egg, one is empty and darker.
-	bowl(folder, "HomeIncubatorFull", HomeGraybox.INCUBATOR_X, 70, 7.2, BOWL)
-	egg(folder, "HomeIncubatorEgg", HomeGraybox.INCUBATOR_X, 2.5, 70, 1.25, EGG)
-	bowl(folder, "HomeIncubatorEmpty", HomeGraybox.INCUBATOR_X, 80, 7.2, BOWL_EMPTY)
+	-- Two incubator bowls on the entry's right edge. Labels start at 空; the client fills state.
+	local nestZ = { 70, 80 }
+	local nestColor = { BOWL, BOWL_EMPTY }
+	for slot = 1, 2 do
+		local nest = bowl(folder, "HomeIncubator_" .. tostring(slot), HomeGraybox.INCUBATOR_X, nestZ[slot], 7.2, nestColor[slot])
+		local held = egg(folder, "HomeIncubatorEgg_" .. tostring(slot), HomeGraybox.INCUBATOR_X, 2.5, nestZ[slot], 1.15, EGG)
+		held.Transparency = 1
+		local board = Instance.new("BillboardGui")
+		board.Name = "HomeIncubatorState"
+		board.Size = UDim2.fromOffset(96, 28)
+		board.StudsOffset = Vector3.new(0, 4.4, 0)
+		board.AlwaysOnTop = false
+		board.Parent = nest
+		local text = Instance.new("TextLabel")
+		text.Name = "Text"
+		text.BackgroundTransparency = 1
+		text.Size = UDim2.fromScale(1, 1)
+		text.Font = Enum.Font.GothamBold
+		text.TextScaled = true
+		text.TextColor3 = rgb(244, 239, 230)
+		text.TextStrokeTransparency = 0.4
+		text.Text = "空"
+		text.Parent = board
+	end
 
+	-- Low wooden egg stall, opening toward the south entry. Same yard, not a second pen.
+	local stallX = HomeGraybox.STALL_X
+	local stallZ = HomeGraybox.STALL_Z
+	local counter = mk(folder, "HomeEggStall", Vector3.new(6.4, 1.7, 2.4), at(stallX, 1.55, stallZ), WOOD, nil, Enum.Material.Wood)
+	mk(folder, "HomeEggStallBack", Vector3.new(6.4, 1.15, 0.35), at(stallX, 2.55, stallZ - 1.15), WOOD, nil, Enum.Material.Wood)
+	mk(
+		folder,
+		"HomeEggStallSeat",
+		Vector3.new(0.45, 1.7, 1.7),
+		at(stallX, 2.55, stallZ) * CFrame.Angles(0, 0, math.rad(90)),
+		rgb(186, 140, 86),
+		Enum.PartType.Cylinder,
+		Enum.Material.Wood
+	)
+	egg(folder, "HomeEggStallEgg", stallX, 3.15, stallZ, 0.85, EGG)
+	local sign = mk(folder, "HomeEggStallSign", Vector3.new(4.6, 0.9, 0.2), at(stallX, 1.7, stallZ + 1.25), rgb(92, 64, 42), nil, Enum.Material.Wood)
+	local signGui = Instance.new("SurfaceGui")
+	signGui.Name = "StallSummary"
+	signGui.Face = Enum.NormalId.Back
+	signGui.CanvasSize = Vector2.new(280, 64)
+	signGui.Parent = sign
+	local signText = Instance.new("TextLabel")
+	signText.Name = "Text"
+	signText.BackgroundTransparency = 1
+	signText.Size = UDim2.fromScale(1, 1)
+	signText.Font = Enum.Font.GothamBold
+	signText.TextScaled = true
+	signText.TextColor3 = rgb(244, 236, 214)
+	signText.Text = starterQualityLine()
+	signText.Parent = signGui
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "HomeEggStallPrompt"
+	prompt.ActionText = "抽蛋"
+	prompt.ObjectText = "日常蛋"
+	prompt.MaxActivationDistance = 14
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = counter
 end
 
 -- Readable stand-in on a courtyard pad. Does not move combat coordinates.

@@ -2,6 +2,7 @@
 -- Placeholder lobby HUD. Colored frames only — no paid asset ids.
 
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
@@ -815,6 +816,14 @@ syncUi = function()
 	for name, nav in navButtons do
 		nav.BackgroundColor3 = if openPanel == name then GOLD else CREAM
 	end
+	if Workspace ~= nil then
+		local lobby = Workspace:FindFirstChild("Lobby")
+		local box = lobby and lobby:FindFirstChild("HomeGraybox")
+		local stallPrompt = box and box:FindFirstChild("HomeEggStallPrompt", true)
+		if stallPrompt ~= nil and stallPrompt:IsA("ProximityPrompt") then
+			stallPrompt.Enabled = not combat
+		end
+	end
 end
 
 -- Egg drawer (E-GACHA-SHOW-01: odds table + size pity bar before hatch)
@@ -1420,6 +1429,43 @@ tripBtn.Size = UDim2.new(1, 0, 0, 44)
 local recvAt = os.clock()
 local recvIn: { [number]: number } = {}
 
+-- The stall uses the same egg drawer. It does not open a second panel.
+ProximityPromptService.PromptTriggered:Connect(function(prompt)
+	if prompt.Name ~= "HomeEggStallPrompt" or inCombat() then
+		return
+	end
+	openPanel = "egg"
+	syncUi()
+end)
+
+local function applyWorldNests(inc: any)
+	local lobby = Workspace:FindFirstChild("Lobby")
+	local box = lobby and lobby:FindFirstChild("HomeGraybox")
+	if box == nil then
+		return
+	end
+	for i = 1, 2 do
+		local slot = inc and inc.slots and inc.slots[i]
+		local nest = box:FindFirstChild("HomeIncubator_" .. tostring(i))
+		local board = nest and nest:FindFirstChild("HomeIncubatorState")
+		local text = board and board:FindFirstChild("Text")
+		local held = box:FindFirstChild("HomeIncubatorEgg_" .. tostring(i))
+		local occupied = slot ~= nil and slot.state ~= "empty"
+		if text ~= nil and text:IsA("TextLabel") then
+			if not occupied then
+				text.Text = "空"
+			elseif slot.state == "ready" then
+				text.Text = "Ready"
+			else
+				text.Text = "孵化中 " .. tostring(slot.readyIn) .. "s"
+			end
+		end
+		if held ~= nil and held:IsA("BasePart") then
+			held.Transparency = if occupied then 0 else 1
+		end
+	end
+end
+
 local function renderIncubator()
 	local inc = state and state.incubator
 	local combat = inCombat()
@@ -1443,24 +1489,7 @@ local function renderIncubator()
 	pvpPartBtn.Text = if pv.participate == true then "参与绊倒：开" else "参与绊倒：关"
 	tripBtn.Visible = showPvp and pv.canTrip == true and (pv.cdLeft or 0) == 0
 	incTitle.Visible = showInc
-	-- BL-LOBBY-02: one focus. A drawer collapses the incubator to a single line.
-	if openPanel ~= nil then
-		incTitle.Text = "孵化位"
-		for i = 1, 2 do
-			incSlotLabels[i].Visible = false
-			incClaimButtons[i].Visible = false
-			incPutButtons[i].Visible = false
-		end
-		stealBtn.Visible = false
-		guideLabel.Visible = false
-		guideSkip.Visible = false
-		pickBtn.Visible = false
-		pvpAllowBtn.Visible = false
-		pvpPartBtn.Visible = false
-		tripBtn.Visible = false
-	else
-		incTitle.Text = "孵化位"
-	end
+	incTitle.Text = "孵化位"
 	recvAt = os.clock()
 	for i = 1, 2 do
 		local slot = inc.slots and inc.slots[i]
@@ -1490,6 +1519,22 @@ local function renderIncubator()
 	if pv.enabled == true and pv.participate == true and nest.groundAnyone == true then
 		pickBtn.Visible = showNest and not carrying
 	end
+	-- BL-LOBBY-02: one focus. A drawer collapses the incubator strip to a single line.
+	if openPanel ~= nil then
+		for i = 1, 2 do
+			incSlotLabels[i].Visible = false
+			incClaimButtons[i].Visible = false
+			incPutButtons[i].Visible = false
+		end
+		stealBtn.Visible = false
+		guideLabel.Visible = false
+		guideSkip.Visible = false
+		pickBtn.Visible = false
+		pvpAllowBtn.Visible = false
+		pvpPartBtn.Visible = false
+		tripBtn.Visible = false
+	end
+	applyWorldNests(inc)
 end
 
 -- Countdown text is display only; Ready/claim is decided by the server.
@@ -1501,6 +1546,14 @@ task.spawn(function()
 			if left ~= nil and incStrip.Visible then
 				local shown = math.max(0, left - math.floor(os.clock() - recvAt))
 				incSlotLabels[i].Text = "槽" .. i .. "  孵化中 " .. tostring(shown) .. "s"
+				local lobby = Workspace:FindFirstChild("Lobby")
+				local box = lobby and lobby:FindFirstChild("HomeGraybox")
+				local nest = box and box:FindFirstChild("HomeIncubator_" .. tostring(i))
+				local board = nest and nest:FindFirstChild("HomeIncubatorState")
+				local text = board and board:FindFirstChild("Text")
+				if text ~= nil and text:IsA("TextLabel") then
+					text.Text = "孵化中 " .. tostring(shown) .. "s"
+				end
 			end
 		end
 	end

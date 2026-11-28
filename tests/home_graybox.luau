@@ -37,6 +37,21 @@ end
 if HomeGraybox.LANE_WIDTH ~= 12 then
 	fail("lane width proposal drifted")
 end
+local summary = HomeGraybox.qualitySummary({
+	{ name = "普通", pctText = "82.14%" },
+	{ name = "闪光", pctText = "10.71%" },
+	{ name = "金", pctText = "7.14%" },
+	{ name = "钻", pctText = "1%" },
+})
+if string.find(summary, "普通 82.14%", 1, true) == nil or string.find(summary, "钻", 1, true) ~= nil then
+	fail("stall summary is not a short quality line: " .. summary)
+end
+if #summary > 48 or string.find(summary, "\n", 1, true) ~= nil then
+	fail("stall summary is too long")
+end
+if HomeGraybox.qualitySummary({}) ~= "日常蛋" then
+	fail("empty summary fallback")
+end
 -- Furthest spawn is still the code spawn, north of the pets and south of the ring.
 if not (HomeGraybox.RING_Z < WaveRunner.enemySpawnZ(0) and WaveRunner.enemySpawnZ(0) <= -22) then
 	fail("spawn z changed relative to the ring")
@@ -72,6 +87,12 @@ do
 		end
 		if string.find(src, "巢堡基地", 1, true) == nil then
 			fail("fort label missing")
+		end
+		if string.find(src, "HomeEggStall", 1, true) == nil then
+			fail("egg stall missing")
+		end
+		if string.find(src, "本蛋各结果概率", 1, true) ~= nil then
+			fail("stall source pastes the full odds title")
 		end
 	end
 end
