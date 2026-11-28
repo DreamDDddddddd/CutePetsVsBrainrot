@@ -660,21 +660,22 @@ local function run(player: Player, profile: any, session: any, deps: any)
 		local sx, sy, sz = tiers.battleSize(scale)
 		local cy = tiers.centerY(scale)
 		local pos = origin + Vector3.new(x, cy, PET_Z)
-		local body = part(folder, template.id, Vector3.new(sx, sy, sz), pos, colorFor(instance.element_mutation))
-		-- Face the north entry (-Z). Do not retarget this toward leakers past the row.
+		local color = colorFor(instance.element_mutation)
+		-- Logic body stays on PET_Z. Hidden so the readable figure is the courtyard pad pet.
+		local body = part(folder, template.id, Vector3.new(sx, sy, sz), pos, color)
+		body.Transparency = 1
 		body.CFrame = CFrame.lookAt(pos, pos + Vector3.new(0, 0, -1))
-		part(
+		local face = part(
 			folder,
 			template.id .. "_face",
 			Vector3.new(0.45, 0.45, 0.7),
 			pos + Vector3.new(0, sy * 0.12, -(sz / 2) - 0.2),
-			colorFor(instance.element_mutation)
+			color
 		)
-		local nameplate = label(body, template.display_name, tiers.nameplateStuds(scale))
-		local nameBoard = nameplate.Parent
-		if nameBoard ~= nil and nameBoard:IsA("BillboardGui") then
-			nameBoard.Size = UDim2.fromOffset(180, 52)
-			nameBoard.StudsOffset = Vector3.new(0, sy * 0.55 + 1.6, 0)
+		face.Transparency = 1
+		local shown = HomeGraybox.yardFigure(folder, index, color, template.display_name)
+		if shown ~= nil then
+			CombatVfx.sizeSilhouette(shown, scale)
 		end
 		attackers[index] = {
 			instance = instance,
@@ -685,7 +686,6 @@ local function run(player: Player, profile: any, session: any, deps: any)
 			scale = scale,
 			cooldown = 0.4,
 		}
-		CombatVfx.sizeSilhouette(body, scale)
 	end
 
 	local function teleport(cf: CFrame)

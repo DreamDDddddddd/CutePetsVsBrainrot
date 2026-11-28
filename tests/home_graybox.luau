@@ -61,11 +61,17 @@ do
 		if string.find(src, "HomeHill", 1, true) ~= nil then
 			fail("distant hill spheres read as a floating fort")
 		end
-		if string.find(src, "HomeLip", 1, true) == nil or string.find(src, "HomeDeployStand_", 1, true) == nil then
-			fail("fort lip or deploy stands missing")
+		if string.find(src, "HomeDeployStand_", 1, true) ~= nil then
+			fail("tall deploy boards are back")
+		end
+		if string.find(src, "HomeLip", 1, true) == nil or string.find(src, "HomeYardPad_", 1, true) == nil then
+			fail("fort lip or yard pads missing")
 		end
 		if string.find(src, "Enum.PartType.Ball", 1, true) ~= nil then
 			fail("ball parts are the floating-fort mistake")
+		end
+		if string.find(src, "巢堡基地", 1, true) == nil then
+			fail("fort label missing")
 		end
 	end
 end

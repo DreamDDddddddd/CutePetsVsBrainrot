@@ -24,10 +24,13 @@ HomeGraybox.Z5_SPAWNED = false
 -- Combat camera sits just south of the fort and looks north.
 -- Low enough that a deploy stand fills the lower half of the frame, high enough
 -- that the entry ring stays above the pets. Not a path-length change.
-HomeGraybox.COMBAT_EYE_Y = 30
-HomeGraybox.COMBAT_EYE_Z = 68
-HomeGraybox.COMBAT_LOOK_Y = 1
-HomeGraybox.COMBAT_LOOK_Z = 18
+-- South of the yard, looking north. Pets on the courtyard pads sit in the
+-- lower frame. These are not the art-file eye/look numbers (+Z is north there).
+HomeGraybox.COMBAT_EYE_Y = 20
+HomeGraybox.COMBAT_EYE_Z = 66
+HomeGraybox.COMBAT_LOOK_Y = 2
+HomeGraybox.COMBAT_LOOK_Z = 16
+HomeGraybox.YARD_COUNT = 6
 
 local DISPLAY_X = { S1 = -16, S2 = -8, S3 = 0, S4 = 8, S5 = 16 }
 
@@ -37,6 +40,20 @@ end
 
 function HomeGraybox.spawnsZ5(): boolean
 	return HomeGraybox.Z5_SPAWNED == true
+end
+
+-- Six courtyard pads, all south of the base lip. Display only.
+-- Index order matches the fielded squad order; it does not change slot count.
+function HomeGraybox.yardSlot(index: number): (number, number)
+	local i = index
+	if i < 1 then
+		i = 1
+	elseif i > HomeGraybox.YARD_COUNT then
+		i = HomeGraybox.YARD_COUNT
+	end
+	local xs = { -6, -3.6, -1.2, 1.2, 3.6, 6 }
+	local zs = { 51.0, 50.2, 49.6, 49.6, 50.2, 51.0 }
+	return xs[i], zs[i]
 end
 
 -- Pure check used by the offline test. `anchors` are the live lane numbers.
@@ -73,6 +90,15 @@ function HomeGraybox.audit(anchors: {
 	end
 	if HomeGraybox.spawnsZ5() then
 		table.insert(problems, "Z5 nest was spawned")
+	end
+	if HomeGraybox.YARD_COUNT ~= 6 then
+		table.insert(problems, "yard pad count is not the existing 6 slots")
+	end
+	for slot = 1, HomeGraybox.YARD_COUNT do
+		local _, slotZ = HomeGraybox.yardSlot(slot)
+		if slotZ <= HomeGraybox.LIP_Z then
+			table.insert(problems, "yard pad is not south of the base lip")
+		end
 	end
 	return problems
 end
@@ -217,30 +243,6 @@ function HomeGraybox.install()
 	mk(folder, "HomeRingChipW", Vector3.new(1.6, 1.2, 1.4), at(-3.6, 0.5 + postH + 1.2, ringZ), RING)
 	mk(folder, "HomeRingChipE", Vector3.new(1.6, 1.2, 1.4), at(3.6, 0.5 + postH + 1.2, ringZ), RING)
 
-	-- Deploy pad under the real pet row (z = 18). Wider than the lane so the
-	-- standing spots read; it does not move the pets.
-	mk(folder, "HomeDeployPad", Vector3.new(42, 0.2, 14), at(0, 0.66, 18), rgb(186, 154, 112))
-	-- Tall stands at the six code slots. Combat pets spawn in front of these
-	-- so the squad is obvious in the battle camera, not only from above.
-	local deployX = { -17.5, -10.5, -3.5, 3.5, 10.5, 17.5 }
-	local deployTint = {
-		rgb(242, 120, 64),
-		rgb(64, 150, 242),
-		rgb(96, 196, 110),
-		rgb(242, 214, 64),
-		rgb(232, 160, 196),
-		rgb(160, 130, 220),
-	}
-	for index, x in deployX do
-		mk(
-			folder,
-			"HomeDeployStand_" .. tostring(index),
-			Vector3.new(5.2, 7.2, 0.8),
-			at(x, 0.5 + 3.6, 16.8),
-			deployTint[index]
-		)
-	end
-
 	-- U-shaped grass berm. North lip is the visible base line (same z as judgment).
 	local lip = mk(folder, "HomeLip", Vector3.new(18, 0.9, 2.4), at(0, 0.95, lipZ), WOOD, nil, Enum.Material.Wood)
 	lip:SetAttribute("HomeR", 138)
@@ -282,6 +284,40 @@ function HomeGraybox.install()
 	mk(folder, "HomeFortDeck", Vector3.new(16, 0.35, 12), at(0, 1.15, 53), rgb(168, 140, 96), nil, Enum.Material.Wood)
 	-- Dirt apron so the horseshoe reads as sitting on the lawn, not in the air.
 	mk(folder, "HomeFortApron", Vector3.new(32, 0.22, 24), at(0, 0.58, 53), rgb(166, 124, 78), nil, Enum.Material.Ground)
+	-- Six low nest pads inside the yard (south of the lip). Empty until a pet is fielded.
+	for slot = 1, HomeGraybox.YARD_COUNT do
+		local padX, padZ = HomeGraybox.yardSlot(slot)
+		local pad = mk(
+			folder,
+			"HomeYardPad_" .. tostring(slot),
+			Vector3.new(0.32, 3.1, 3.1),
+			at(padX, 0.86, padZ) * CFrame.Angles(0, 0, math.rad(90)),
+			WOOD,
+			Enum.PartType.Cylinder,
+			Enum.Material.Wood
+		)
+		pad.Name = "HomeYardPad_" .. tostring(slot)
+	end
+	-- Short post on the south berm. The words sit on the fort, not on a far hill.
+	local fortLabel = mk(folder, "HomeFortLabel", Vector3.new(0.28, 1.5, 0.28), at(0, 3.5, 60.2), WOOD)
+	local fortBoard = Instance.new("BillboardGui")
+	fortBoard.Name = "FortName"
+	fortBoard.Size = UDim2.fromOffset(120, 28)
+	fortBoard.StudsOffset = Vector3.new(0, 0.9, 0)
+	fortBoard.AlwaysOnTop = false
+	fortBoard.Parent = fortLabel
+	local fortText = Instance.new("TextLabel")
+	fortText.BackgroundTransparency = 1
+	fortText.Size = UDim2.fromScale(1, 1)
+	fortText.Font = Enum.Font.GothamBold
+	fortText.TextScaled = true
+	fortText.TextColor3 = rgb(244, 239, 230)
+	fortText.TextStrokeTransparency = 0.35
+	fortText.Text = "巢堡基地"
+	fortText.Parent = fortBoard
+	-- Low mounds on the far sides, bottoms on the lawn. Not the fort.
+	mk(folder, "HomeSideMoundW", Vector3.new(16, 2.2, 12), at(-48, 1.6, 16), BERM, nil, Enum.Material.Grass)
+	mk(folder, "HomeSideMoundE", Vector3.new(18, 2.0, 14), at(52, 1.5, -8), BERM, nil, Enum.Material.Grass)
 
 	-- South pen: cream pad, fence posts, display bowls, loose world eggs.
 	mk(folder, "HomePenPad", Vector3.new(52, 0.28, 34), at(0, 0.7, HomeGraybox.PEN_Z), CREAM)
@@ -317,7 +353,41 @@ function HomeGraybox.install()
 	egg(folder, "HomeIncubatorEgg", HomeGraybox.INCUBATOR_X, 2.5, 70, 1.25, EGG)
 	bowl(folder, "HomeIncubatorEmpty", HomeGraybox.INCUBATOR_X, 80, 7.2, BOWL_EMPTY)
 
-	-- No distant green spheres. Those read as a floating fort and are not the nest.
+end
+
+-- Readable stand-in on a courtyard pad. Does not move combat coordinates.
+function HomeGraybox.yardFigure(parent: Instance, index: number, color: Color3, displayName: string)
+	if Vector3 == nil or Instance == nil or Color3 == nil then
+		return nil
+	end
+	ensureColors()
+	local padX, padZ = HomeGraybox.yardSlot(index)
+	local body = mk(parent, "YardPet_" .. tostring(index), Vector3.new(2.4, 3.1, 2.2), at(padX, 2.6, padZ), color)
+	body.CFrame = CFrame.lookAt(body.Position, body.Position + Vector3.new(0, 0, -1))
+	local nose = mk(
+		parent,
+		"YardPetNose_" .. tostring(index),
+		Vector3.new(0.45, 0.4, 0.55),
+		at(padX, 3.15, padZ - 1.25),
+		color
+	)
+	nose.CFrame = CFrame.lookAt(nose.Position, nose.Position + Vector3.new(0, 0, -1))
+	local board = Instance.new("BillboardGui")
+	board.Name = "YardPetName"
+	board.Size = UDim2.fromOffset(140, 36)
+	board.StudsOffset = Vector3.new(0, 2.3, 0)
+	board.AlwaysOnTop = true
+	board.Parent = body
+	local text = Instance.new("TextLabel")
+	text.BackgroundTransparency = 1
+	text.Size = UDim2.fromScale(1, 1)
+	text.Font = Enum.Font.GothamBold
+	text.TextScaled = true
+	text.TextColor3 = rgb(244, 239, 230)
+	text.TextStrokeTransparency = 0.35
+	text.Text = displayName
+	text.Parent = board
+	return body
 end
 
 function HomeGraybox.attachHpBar(parent: Instance, lineZ: number): any
