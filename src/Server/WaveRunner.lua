@@ -32,6 +32,7 @@ local FrontlineBoost = ImportShared("FrontlineBoost")
 local ValidationLevel = ImportShared("ValidationLevel")
 local ValidationProgress = ImportShared("ValidationProgress")
 local RogueOffer = ImportShared("RogueOffer")
+local HomeGraybox = ImportShared("HomeGraybox")
 
 local nextMatchSeq = 0
 
@@ -638,23 +639,11 @@ local function run(player: Player, profile: any, session: any, deps: any)
 	folder.Parent = if lobby then lobby else workspaceService()
 	session.folder = folder
 
-	part(folder, "Lane", Vector3.new(44, 1, 100), origin + Vector3.new(0, 0, 0), Color3.fromRGB(92, 140, 78))
-	local base = part(
-		folder,
-		"Base",
-		Vector3.new(12, 6, 4),
-		origin + Vector3.new(0, 3, BASE_LINE_Z + 2),
-		Color3.fromRGB(186, 78, 64)
-	)
-	-- Placeholder visual for the base line (screen bottom edge of the lane).
-	part(
-		folder,
-		"BaseLine",
-		Vector3.new(44, 0.2, 0.6),
-		origin + Vector3.new(0, 0.6, BASE_LINE_Z),
-		Color3.fromRGB(255, 220, 60)
-	)
-	local baseLabel = label(base, "基地", 4)
+	-- Lane, berm, and lip live in Lobby/HomeGraybox (same blocks as the lobby).
+	-- The match only pins the HP bar to the fort lip. Path length is unchanged.
+	local hpAnchor = HomeGraybox.attachHpBar(folder, BASE_LINE_Z)
+	session.hpAnchor = hpAnchor
+	local baseLabel = if hpAnchor ~= nil then hpAnchor.label else nil
 	session.baseLabel = baseLabel
 
 	local attackers = {}
@@ -670,14 +659,23 @@ local function run(player: Player, profile: any, session: any, deps: any)
 		local scale = tiers.scaleOf(instance.size_tier, "battle")
 		local sx, sy, sz = tiers.battleSize(scale)
 		local cy = tiers.centerY(scale)
-		local body = part(
+		local pos = origin + Vector3.new(x, cy, PET_Z)
+		local body = part(folder, template.id, Vector3.new(sx, sy, sz), pos, colorFor(instance.element_mutation))
+		-- Face the north entry (-Z). Do not retarget this toward leakers past the row.
+		body.CFrame = CFrame.lookAt(pos, pos + Vector3.new(0, 0, -1))
+		part(
 			folder,
-			template.id,
-			Vector3.new(sx, sy, sz),
-			origin + Vector3.new(x, cy, PET_Z),
+			template.id .. "_face",
+			Vector3.new(0.45, 0.45, 0.7),
+			pos + Vector3.new(0, sy * 0.12, -(sz / 2) - 0.2),
 			colorFor(instance.element_mutation)
 		)
-		label(body, template.display_name, tiers.nameplateStuds(scale))
+		local nameplate = label(body, template.display_name, tiers.nameplateStuds(scale))
+		local nameBoard = nameplate.Parent
+		if nameBoard ~= nil and nameBoard:IsA("BillboardGui") then
+			nameBoard.Size = UDim2.fromOffset(180, 52)
+			nameBoard.StudsOffset = Vector3.new(0, sy * 0.55 + 1.6, 0)
+		end
 		attackers[index] = {
 			instance = instance,
 			template = template,
@@ -697,7 +695,8 @@ local function run(player: Player, profile: any, session: any, deps: any)
 			root.CFrame = cf
 		end
 	end
-	teleport(CFrame.new(origin + Vector3.new(0, 6, 24)))
+	-- Keep the avatar in the south pen so it does not stand on the lane.
+	teleport(CFrame.new(origin + Vector3.new(0, 6, HomeGraybox.SPAWN_Z)))
 
 	session.public = {
 		active = true,
@@ -724,7 +723,10 @@ local function run(player: Player, profile: any, session: any, deps: any)
 		session.public.wave = session.waveIndex
 		session.public.shield = ShieldHud.buildState(session, constants, session.squad)
 		session.public.boost = FrontlineBoost.publicState(session, os.clock(), os.time())
-		baseLabel.Text = string.format("基地 %d/%d", session.public.baseHp, session.baseMax)
+		if baseLabel ~= nil then
+			baseLabel.Text = string.format("第 %d 波  基地 %d/%d", session.waveIndex, session.public.baseHp, session.baseMax)
+		end
+		HomeGraybox.setHpBar(session.hpAnchor, session.public.baseHp, session.baseMax, session.waveIndex)
 	end
 
 	local debugTickWavesLeft = 3
@@ -921,7 +923,9 @@ local function run(player: Player, profile: any, session: any, deps: any)
 			if isElite then
 				color = color:Lerp(Color3.new(0, 0, 0), 0.35)
 			end
-			local body = part(folder, template.id, size, origin + Vector3.new(x, size.Y / 2, z), color)
+			local spawnPos = origin + Vector3.new(x, size.Y / 2, z)
+			local body = part(folder, template.id, size, spawnPos, color)
+			body.CFrame = CFrame.lookAt(spawnPos, spawnPos + Vector3.new(0, 0, 1))
 			local tag = if isBoss then "Boss·" elseif isElite then "精英·" else ""
 			label(body, tag .. template.display_name, size.Y / 2 + 1.2)
 			if isElite and not isBoss then
@@ -1026,12 +1030,15 @@ local function run(player: Player, profile: any, session: any, deps: any)
 						local vfxAt = origin + Vector3.new(enemy.x, 2, BASE_LINE_Z)
 						CombatVfx.hurt(folder, vfxAt)
 						CombatVfx.damageNumber(folder, vfxAt, dealt, true, nil, "normal")
+						HomeGraybox.flashLip(session.hpAnchor)
+						HomeGraybox.setHpBar(session.hpAnchor, session.baseHp, session.baseMax, session.waveIndex)
 						if attackLane.reduce > 0 then
 							CombatVfx.shieldWindow(folder, origin + Vector3.new(0, 0, BASE_LINE_Z), "pulse", session)
 						end
 					end
 					if enemy.part then
-						enemy.part.Position = origin + Vector3.new(enemy.x, enemy.part.Size.Y / 2, enemy.z)
+						local stepPos = origin + Vector3.new(enemy.x, enemy.part.Size.Y / 2, enemy.z)
+						enemy.part.CFrame = CFrame.lookAt(stepPos, stepPos + Vector3.new(0, 0, 1))
 					end
 				end
 			end
@@ -1332,7 +1339,7 @@ local function run(player: Player, profile: any, session: any, deps: any)
 		end
 		deps.push(player)
 		task.wait(1.5)
-		teleport(CFrame.new(0, 5, 20))
+		teleport(CFrame.new(0, 6, HomeGraybox.SPAWN_Z))
 	end
 	if folder.Parent then
 		CombatVfx.releaseOwner(folder)

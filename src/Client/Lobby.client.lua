@@ -20,6 +20,7 @@ local LobbyZones = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild
 local TraitFuse = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("TraitFuse"))
 local HudSafe = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HudSafe"))
 local EggOdds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EggOdds"))
+local HomeGraybox = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("HomeGraybox"))
 local ValidationLevel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ValidationLevel"))
 local RogueOffer = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RogueOffer"))
 local CollectionFeedback = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CollectionFeedback"))
@@ -29,6 +30,7 @@ local PetsCfg = require(ConfigFolder:WaitForChild("Pets"))
 local RaritiesCfg = require(ConfigFolder:WaitForChild("Rarities"))
 local QualitiesCfg = require(ConfigFolder:WaitForChild("Qualities"))
 local SizeTiersCfg = require(ConfigFolder:WaitForChild("SizeTiers"))
+local ElementsCfg = require(ConfigFolder:WaitForChild("Elements"))
 local ValidationLevelsCfg = require(ConfigFolder:WaitForChild("ValidationLevels"))
 local TweenService = game:GetService("TweenService")
 
@@ -126,6 +128,8 @@ hint.TextColor3 = GOLD
 hint.Text = ""
 hint.Parent = root
 
+-- Screen strip stays off. Combat HP is a bar on the nest fort (HomeGraybox),
+-- not a floating chip over the middle of the field. BL-LOBBY-01.
 local hpBack = Instance.new("Frame")
 hpBack.BackgroundColor3 = Color3.fromRGB(48, 32, 32)
 hpBack.Position = UDim2.new(0.28, 0, 0, 78)
@@ -146,6 +150,23 @@ hpLabel.TextSize = 12
 hpLabel.TextColor3 = CREAM
 hpLabel.Text = ""
 hpLabel.Parent = hpBack
+
+local resultBanner = Instance.new("TextLabel")
+resultBanner.Name = "ResultBanner"
+resultBanner.AnchorPoint = Vector2.new(0.5, 0)
+resultBanner.Position = UDim2.new(0.5, 0, 0, 64)
+resultBanner.Size = UDim2.fromOffset(280, 64)
+resultBanner.BackgroundColor3 = INK
+resultBanner.BackgroundTransparency = 0.08
+resultBanner.Font = Enum.Font.GothamBold
+resultBanner.TextSize = 22
+resultBanner.TextColor3 = CREAM
+resultBanner.TextWrapped = true
+resultBanner.Text = ""
+resultBanner.Visible = false
+resultBanner.ZIndex = 24
+resultBanner.Parent = root
+corner(resultBanner, 10)
 
 -- BR-01 (VFX-11): top-center Boss warn. Does not cover hpBack / bottom nav / squad.
 local bossWarnBanner = Instance.new("TextLabel")
@@ -409,9 +430,10 @@ pad(logLabel, 8)
 local modal = Instance.new("Frame")
 modal.BackgroundColor3 = INK
 modal.BackgroundTransparency = 0.05
-modal.AnchorPoint = Vector2.new(0.5, 0.5)
-modal.Position = UDim2.fromScale(0.5, 0.45)
-modal.Size = UDim2.fromOffset(420, 268)
+-- Three small cards along the bottom so the lane stays visible (JD-06).
+modal.AnchorPoint = Vector2.new(0.5, 1)
+modal.Position = UDim2.new(0.5, 0, 1, -16)
+modal.Size = UDim2.fromOffset(380, 210)
 modal.Visible = false
 modal.ZIndex = 30
 modal.Parent = root
@@ -807,7 +829,18 @@ local eggOddsBundle = {
 }
 local eggDetailsOpen = false
 local eggPoolHost = host(eggBody, nextOrder())
+local eggPreviewHost = host(eggBody, nextOrder())
 local eggOddsHost = host(eggBody, nextOrder())
+-- Pinned footer: hatch cost and 「？」 stay on screen while the preview scrolls.
+local eggPin = Instance.new("Frame")
+eggPin.Name = "EggPin"
+eggPin.AnchorPoint = Vector2.new(0, 1)
+eggPin.Position = UDim2.new(0, 8, 1, -8)
+eggPin.Size = UDim2.new(1, -16, 0, 92)
+eggPin.BackgroundTransparency = 1
+eggPin.ZIndex = 8
+eggPin.Parent = drawers.egg
+eggBody.Size = UDim2.new(1, 0, 1, -(HudSafe.MIN_TOUCH_PX + 108))
 local eggHatchButton = button(eggBody, "抽日常蛋（10 蛋币）", nextOrder(), MINT, function()
 	local pool = EggPoolsCfg.byId[selectedEggPool] or EggPoolsCfg.byId.starter
 	local cost = if pool.cost then pool.cost.amount else 10
@@ -870,8 +903,25 @@ local function oddsPityInputs(): (number, number)
 	return pityPulls, sizePulls
 end
 
+local RARITY_ZH = {
+	Common = "普通",
+	Rare = "稀有",
+	Epic = "史诗",
+	Legendary = "传说",
+	Mythic = "神话",
+}
+
+local function elementTint(elementId: string?): Color3
+	local row = if type(elementId) == "string" then ElementsCfg.byId[elementId] else nil
+	if row ~= nil and type(row.color) == "table" then
+		return Color3.new(row.color[1], row.color[2], row.color[3])
+	end
+	return CREAM
+end
+
 local function refreshEggOdds()
 	clearHost(eggPoolHost)
+	clearHost(eggPreviewHost)
 	clearHost(eggOddsHost)
 	local pityPulls, sizePulls = oddsPityInputs()
 	local orderN = 0
@@ -890,53 +940,101 @@ local function refreshEggOdds()
 	end
 	local view = EggOdds.view(eggOddsBundle, selectedEggPool, pityPulls, sizePulls)
 	eggHatchButton.Text = string.format("抽%s（%d 蛋币）", view.poolName, view.cost)
-	eggLine(eggOddsHost, view.sizeBar, bump(), GOLD, 24)
-	if view.sizeNote ~= nil then
-		eggLine(eggOddsHost, view.sizeNote, bump(), MUTED, 20)
-	end
-	eggLine(eggOddsHost, view.title, bump(), GOLD, 24)
-	if view.dynamicNote ~= nil then
-		eggLine(eggOddsHost, view.dynamicNote, bump(), MINT, 20)
-	end
-	eggLine(eggOddsHost, "— " .. EggOdds.COL_PET .. " —", bump(), MUTED, 20)
-	for _, row in view.petRows do
-		eggLine(eggOddsHost, row.line, bump(), CREAM, 20)
-	end
-	eggLine(eggOddsHost, "— " .. EggOdds.COL_RARITY .. " —", bump(), MUTED, 20)
-	for _, row in view.rarityRows do
-		eggLine(eggOddsHost, row.line, bump(), CREAM, 20)
-	end
-	eggLine(eggOddsHost, "— 品质 —", bump(), MUTED, 20)
-	for _, row in view.qualityRows do
-		eggLine(eggOddsHost, row.line, bump(), CREAM, 20)
-	end
-	eggLine(eggOddsHost, "— " .. EggOdds.COL_SIZE .. " —", bump(), MUTED, 20)
-	for _, row in view.sizeRows do
-		eggLine(eggOddsHost, row.line, bump(), CREAM, 20)
-	end
-	eggLine(eggOddsHost, view.sumNote, bump(), MUTED, 20)
-	local detailsBtn = button(
-		eggOddsHost,
-		if eggDetailsOpen then "收起说明" else EggOdds.DETAILS_TITLE,
-		bump(),
-		CREAM,
-		function()
-			eggDetailsOpen = not eggDetailsOpen
-			refreshEggOdds()
+	-- Default main view is the prize list from the same pool. Rates stay behind 「？」.
+	eggPreviewHost.Visible = not eggDetailsOpen
+	eggOddsHost.Visible = eggDetailsOpen
+	if not eggDetailsOpen then
+		eggLine(eggPreviewHost, "能抽到这些", bump(), GOLD, 22)
+		for _, row in view.petRows do
+			local pet = PetsCfg.byId[row.id]
+			local card = Instance.new("Frame")
+			card.LayoutOrder = bump()
+			card.Size = UDim2.new(1, 0, 0, 58)
+			card.BackgroundColor3 = Color3.fromRGB(24, 32, 44)
+			card.Parent = eggPreviewHost
+			corner(card, 8)
+			local chip = Instance.new("Frame")
+			chip.Position = UDim2.fromOffset(8, 11)
+			chip.Size = UDim2.fromOffset(36, 36)
+			chip.BackgroundColor3 = elementTint(if pet then pet.element_default else nil)
+			chip.Parent = card
+			corner(chip, 8)
+			local name = Instance.new("TextLabel")
+			name.BackgroundTransparency = 1
+			name.Position = UDim2.fromOffset(52, 6)
+			name.Size = UDim2.new(1, -60, 0, 22)
+			name.Font = Enum.Font.GothamBold
+			name.TextSize = 16
+			name.TextXAlignment = Enum.TextXAlignment.Left
+			name.TextColor3 = CREAM
+			name.Text = if pet then pet.display_name else row.name
+			name.Parent = card
+			local sub = Instance.new("TextLabel")
+			sub.BackgroundTransparency = 1
+			sub.Position = UDim2.fromOffset(52, 30)
+			sub.Size = UDim2.new(1, -60, 0, 18)
+			sub.Font = Enum.Font.Gotham
+			sub.TextSize = 13
+			sub.TextXAlignment = Enum.TextXAlignment.Left
+			sub.TextColor3 = MUTED
+			local rarityId = if pet then pet.rarity else ""
+			local rarity = RARITY_ZH[rarityId] or rarityId
+			local elementRow = if pet then ElementsCfg.byId[pet.element_default] else nil
+			local elementName = if elementRow then elementRow.display_name else ""
+			sub.Text = rarity .. "  ·  " .. elementName
+			sub.Parent = card
 		end
-	)
-	detailsBtn.Size = UDim2.new(1, 0, 0, 36)
-	if eggDetailsOpen then
+	else
+		eggLine(eggOddsHost, EggOdds.DETAILS_TITLE, bump(), GOLD, 22)
 		local body = label(eggOddsHost, view.detailsBody, bump(), CREAM, 72, 12)
 		body.TextWrapped = true
+		eggLine(eggOddsHost, view.sizeBar, bump(), GOLD, 24)
+		if view.sizeNote ~= nil then
+			eggLine(eggOddsHost, view.sizeNote, bump(), MUTED, 20)
+		end
+		if view.dynamicNote ~= nil then
+			eggLine(eggOddsHost, view.dynamicNote, bump(), MINT, 20)
+		end
+		eggLine(eggOddsHost, "— " .. EggOdds.COL_RARITY .. " —", bump(), MUTED, 20)
+		for _, row in view.rarityRows do
+			eggLine(eggOddsHost, row.line, bump(), CREAM, 20)
+		end
+		eggLine(eggOddsHost, "— 品质 —", bump(), MUTED, 20)
+		for _, row in view.qualityRows do
+			eggLine(eggOddsHost, row.line, bump(), CREAM, 20)
+		end
+		eggLine(eggOddsHost, "— " .. EggOdds.COL_SIZE .. " —", bump(), MUTED, 20)
+		for _, row in view.sizeRows do
+			eggLine(eggOddsHost, row.line, bump(), CREAM, 20)
+		end
+		eggLine(eggOddsHost, view.sumNote, bump(), MUTED, 20)
+		eggLine(eggOddsHost, "— " .. EggOdds.COL_PET .. " —", bump(), MUTED, 20)
+		for _, row in view.petRows do
+			eggLine(eggOddsHost, row.line, bump(), CREAM, 20)
+		end
 	end
 end
 
 refreshEggOdds()
 
+eggHatchButton.Parent = eggPin
+eggHatchButton.AnchorPoint = Vector2.new(0, 1)
+eggHatchButton.Position = UDim2.fromScale(0, 1)
+eggHatchButton.Size = UDim2.new(1, 0, 0, 44)
+eggHatchButton.ZIndex = 9
+local eggAskButton = button(eggPin, "？", 1, CREAM, function()
+	eggDetailsOpen = not eggDetailsOpen
+	refreshEggOdds()
+end)
+eggAskButton.Size = UDim2.fromOffset(44, 36)
+eggAskButton.Position = UDim2.fromOffset(0, 0)
+eggAskButton.ZIndex = 9
+
 -- Pets drawer
 local levelAction = "idle"
 local fireCombine: () -> ()
+local petPreview = host(petsBody, 0)
+local levelCostLabel = label(petsBody, "", 1, GOLD, 22, 14)
 local levelButton = button(petsBody, "升级选中的宠物", 1, CREAM, function()
 	if levelAction == "need" then
 		clientHint = "需要4只同种"
@@ -1211,9 +1309,10 @@ local function applyCamera()
 	if keep then
 		local focus = match.focus
 		camera.CameraType = Enum.CameraType.Scriptable
+		-- South of the fort, looking north: ring at the top, lip at the bottom.
 		camera.CFrame = CFrame.lookAt(
-			Vector3.new(focus[1], focus[2] + 52, focus[3] + 38),
-			Vector3.new(focus[1], focus[2] + 2, focus[3])
+			Vector3.new(focus[1], focus[2] + HomeGraybox.COMBAT_EYE_Y, focus[3] + HomeGraybox.COMBAT_EYE_Z),
+			Vector3.new(focus[1], focus[2] + HomeGraybox.COMBAT_LOOK_Y, focus[3] + HomeGraybox.COMBAT_LOOK_Z)
 		)
 	elseif camera.CameraType == Enum.CameraType.Scriptable then
 		camera.CameraType = Enum.CameraType.Custom
@@ -1344,6 +1443,24 @@ local function renderIncubator()
 	pvpPartBtn.Text = if pv.participate == true then "参与绊倒：开" else "参与绊倒：关"
 	tripBtn.Visible = showPvp and pv.canTrip == true and (pv.cdLeft or 0) == 0
 	incTitle.Visible = showInc
+	-- BL-LOBBY-02: one focus. A drawer collapses the incubator to a single line.
+	if openPanel ~= nil then
+		incTitle.Text = "孵化位"
+		for i = 1, 2 do
+			incSlotLabels[i].Visible = false
+			incClaimButtons[i].Visible = false
+			incPutButtons[i].Visible = false
+		end
+		stealBtn.Visible = false
+		guideLabel.Visible = false
+		guideSkip.Visible = false
+		pickBtn.Visible = false
+		pvpAllowBtn.Visible = false
+		pvpPartBtn.Visible = false
+		tripBtn.Visible = false
+	else
+		incTitle.Text = "孵化位"
+	end
 	recvAt = os.clock()
 	for i = 1, 2 do
 		local slot = inc.slots and inc.slots[i]
@@ -1424,8 +1541,9 @@ render = function()
 	local combat = inCombat()
 	local maxHp = state.baseMax or (match and match.baseMax) or 0
 	local hp = state.baseHp or (match and match.baseHp) or maxHp
+	-- BL-LOBBY-01: never leave the combat strip over the yard. Numbers sit on the fort.
+	hpBack.Visible = false
 	if maxHp > 0 then
-		hpBack.Visible = true
 		hpFill.Size = UDim2.fromScale(math.clamp(hp / maxHp, 0, 1), 1)
 		if combat and match then
 			hpLabel.Text =
@@ -1434,8 +1552,15 @@ render = function()
 			hpLabel.Text =
 				string.format("基地 %s/%s  出战 %s", tostring(hp), tostring(maxHp), tostring(state.squadCount or 0))
 		end
+	end
+	local ended = combat and match ~= nil and (match.status == "victory" or match.status == "defeat")
+	resultBanner.Visible = ended == true
+	if match ~= nil and match.status == "victory" then
+		resultBanner.Text = "本局胜利\n正在回大厅"
+	elseif match ~= nil and match.status == "defeat" then
+		resultBanner.Text = "本局失败\n正在回大厅"
 	else
-		hpBack.Visible = false
+		resultBanner.Text = ""
 	end
 
 	local shield = if match ~= nil then match.shield else nil
@@ -1523,6 +1648,51 @@ render = function()
 	levelButton.Active = control.enabled
 	levelButton.AutoButtonColor = control.enabled
 	levelButton.BackgroundColor3 = if control.enabled then CREAM else MUTED
+	clearHost(petPreview)
+	if selected ~= nil then
+		local template = PetsCfg.byId[selected.petId]
+		local chip = Instance.new("Frame")
+		chip.LayoutOrder = 1
+		chip.Size = UDim2.new(1, 0, 0, 28)
+		chip.BackgroundColor3 = elementTint(selected.element)
+		chip.Parent = petPreview
+		corner(chip, 6)
+		local chipText = Instance.new("TextLabel")
+		chipText.BackgroundTransparency = 1
+		chipText.Size = UDim2.fromScale(1, 1)
+		chipText.Font = Enum.Font.GothamBold
+		chipText.TextSize = 16
+		chipText.TextColor3 = INK
+		chipText.Text = selected.displayName
+		chipText.Parent = chip
+		local rarityId = if template then template.rarity else (selected.rarity or "")
+		local skill = if template then template.skill_placeholder else ""
+		local fielded = type(state.squad) == "table" and state.squad[selected.instanceId] == true
+		eggLine(
+			petPreview,
+			string.format(
+				"%s · %s · %s · %s",
+				RARITY_ZH[rarityId] or rarityId,
+				selected.elementName or "",
+				LevelPresentation.levelText(selected.level, selected.maxLevel),
+				if fielded then "上场中" else "未上场"
+			),
+			2,
+			CREAM,
+			36
+		)
+		if type(skill) == "string" and skill ~= "" then
+			eggLine(petPreview, skill, 3, MUTED, 22)
+		end
+		if type(selected.nextLevelCost) == "number" then
+			levelCostLabel.Text = string.format("当前升级费用 %d 金币", selected.nextLevelCost)
+		else
+			levelCostLabel.Text = "已满级"
+		end
+	else
+		eggLine(petPreview, "点一只宠物，看颜色、名字和费用", 1, MUTED, 36)
+		levelCostLabel.Text = ""
+	end
 
 	local quote = state.baseUpgradeQuote
 	if quote ~= nil and quote.lockedReason ~= nil then

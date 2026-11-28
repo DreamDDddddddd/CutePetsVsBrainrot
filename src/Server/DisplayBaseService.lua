@@ -99,12 +99,13 @@ end
 
 local function slotOffset(): any
 	if SLOT_OFFSET == nil then
+		-- South pen bowls (HomeGraybox.DISPLAY_Z). Not the north enemy spawn.
 		SLOT_OFFSET = {
-			S1 = Vector3.new(-16, 2.2, -22),
-			S2 = Vector3.new(-8, 2.2, -22),
-			S3 = Vector3.new(0, 2.2, -22),
-			S4 = Vector3.new(8, 2.2, -22),
-			S5 = Vector3.new(16, 2.2, -22),
+			S1 = Vector3.new(-16, 2.2, 74),
+			S2 = Vector3.new(-8, 2.2, 74),
+			S3 = Vector3.new(0, 2.2, 74),
+			S4 = Vector3.new(8, 2.2, 74),
+			S5 = Vector3.new(16, 2.2, 74),
 		}
 	end
 	return SLOT_OFFSET

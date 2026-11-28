@@ -15,6 +15,7 @@ local Net = require(script.Parent.Net)
 local WaveRunner = require(script.Parent.WaveRunner)
 local DisplayBaseService = require(script.Parent.DisplayBaseService)
 local GuardNestService = require(script.Parent.GuardNestService)
+local HomeGraybox = require(ReplicatedStorage.Shared.HomeGraybox)
 
 local report = ValidateConfig.check(bundle)
 if not report.ok then
@@ -105,6 +106,7 @@ local function dressSign()
 end
 
 dressSign()
+HomeGraybox.install()
 DisplayBaseService.install()
 
 local function onPlayer(player: Player)

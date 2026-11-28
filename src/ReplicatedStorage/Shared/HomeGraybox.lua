@@ -1,0 +1,391 @@
+--!strict
+-- E-PLAY-BASELINE-01 / A-SAE-SKIN-01 visual gray-box.
+-- One warm backyard: bowls and eggs in the south pen, nest-fort lip on the
+-- existing base line, shell-colored lane running north to a broken entry ring.
+-- Does not change pet z, leak z, spawn z, speeds, lane rules, or the steal-nest unlock.
+-- Lane width 12 and the drawn bowls are a readability placement, not a new count.
+
+local HomeGraybox = {}
+
+-- North is -Z (combat camera looks this way). South is +Z (pen / camera side).
+HomeGraybox.RING_Z = -34
+HomeGraybox.LIP_Z = 46
+HomeGraybox.LANE_WIDTH = 12
+HomeGraybox.FORT_WALL_H = 3.4
+HomeGraybox.DISPLAY_Z = 74
+HomeGraybox.PEN_Z = 76
+HomeGraybox.SPAWN_Z = 80
+-- Entry camera looks north, so the right edge of the yard is +X.
+-- Not the side-view hill label, and not the east Z5 point further up the lane.
+HomeGraybox.INCUBATOR_X = 30
+HomeGraybox.Z5_RESERVED = { x = 32, y = 0, z = -8 }
+HomeGraybox.Z5_SPAWNED = false
+
+-- Combat camera sits just south of the fort and looks north.
+-- Low enough that a deploy stand fills the lower half of the frame, high enough
+-- that the entry ring stays above the pets. Not a path-length change.
+HomeGraybox.COMBAT_EYE_Y = 30
+HomeGraybox.COMBAT_EYE_Z = 68
+HomeGraybox.COMBAT_LOOK_Y = 1
+HomeGraybox.COMBAT_LOOK_Z = 18
+
+local DISPLAY_X = { S1 = -16, S2 = -8, S3 = 0, S4 = 8, S5 = 16 }
+
+function HomeGraybox.displayX(slotId: string): number?
+	return DISPLAY_X[slotId]
+end
+
+function HomeGraybox.spawnsZ5(): boolean
+	return HomeGraybox.Z5_SPAWNED == true
+end
+
+-- Pure check used by the offline test. `anchors` are the live lane numbers.
+function HomeGraybox.audit(anchors: {
+	spawnZ: number,
+	petZ: number,
+	lineZ: number,
+	laneX: number,
+}): { string }
+	local problems = {}
+	if not (HomeGraybox.RING_Z < anchors.spawnZ) then
+		table.insert(problems, "entry ring is not north of the enemy spawn")
+	end
+	if HomeGraybox.LIP_Z ~= anchors.lineZ then
+		table.insert(problems, "fort lip z does not match the base line")
+	end
+	if not (anchors.spawnZ < anchors.petZ and anchors.petZ < anchors.lineZ) then
+		table.insert(problems, "spawn < pet < base line order changed")
+	end
+	if HomeGraybox.INCUBATOR_X <= 0 then
+		table.insert(problems, "incubator bowls are not on the entry's right edge")
+	end
+	if HomeGraybox.DISPLAY_Z <= anchors.lineZ then
+		table.insert(problems, "display nests are not south of the fort")
+	end
+	if HomeGraybox.COMBAT_EYE_Z <= anchors.lineZ then
+		table.insert(problems, "combat camera is not south of the base")
+	end
+	if HomeGraybox.COMBAT_LOOK_Z >= anchors.lineZ then
+		table.insert(problems, "combat camera does not look north up the lane")
+	end
+	if math.abs(anchors.laneX) > HomeGraybox.LANE_WIDTH / 2 then
+		table.insert(problems, "enemy column sits outside the visible lane")
+	end
+	if HomeGraybox.spawnsZ5() then
+		table.insert(problems, "Z5 nest was spawned")
+	end
+	return problems
+end
+
+local function rgb(r: number, g: number, b: number): Color3
+	return Color3.fromRGB(r, g, b)
+end
+
+-- Filled on first engine call. Lune has no Color3, and audit must still load.
+local SHELL: Color3 = nil :: any
+local WOOD: Color3 = nil :: any
+local BERM: Color3 = nil :: any
+local CREAM: Color3 = nil :: any
+local EGG: Color3 = nil :: any
+local EGG_DIM: Color3 = nil :: any
+local BOWL: Color3 = nil :: any
+local BOWL_EMPTY: Color3 = nil :: any
+local RING: Color3 = nil :: any
+
+local function ensureColors()
+	if SHELL ~= nil or Color3 == nil then
+		return
+	end
+	SHELL = rgb(198, 168, 118)
+	WOOD = rgb(138, 96, 62)
+	BERM = rgb(78, 132, 70)
+	CREAM = rgb(214, 196, 156)
+	EGG = rgb(244, 236, 214)
+	EGG_DIM = rgb(186, 176, 160)
+	BOWL = rgb(168, 122, 78)
+	BOWL_EMPTY = rgb(96, 78, 62)
+	RING = rgb(86, 96, 88)
+end
+
+local function mk(
+	parent: Instance,
+	name: string,
+	size: Vector3,
+	cf: CFrame,
+	color: Color3,
+	shape: Enum.PartType?,
+	material: Enum.Material?
+): Part
+	local block = Instance.new("Part")
+	block.Name = name
+	block.Anchored = true
+	block.CanCollide = false
+	block.CastShadow = false
+	block.Size = size
+	block.CFrame = cf
+	block.Color = color
+	block.Material = material or Enum.Material.SmoothPlastic
+	block.TopSurface = Enum.SurfaceType.Smooth
+	block.BottomSurface = Enum.SurfaceType.Smooth
+	if shape then
+		block.Shape = shape
+	end
+	block.Parent = parent
+	return block
+end
+
+local function at(x: number, y: number, z: number): CFrame
+	return CFrame.new(x, y, z)
+end
+
+-- Short wide bowl. Cylinder length is Size.X; tip it upright.
+local function bowl(parent: Instance, name: string, x: number, z: number, diameter: number, color: Color3): Part
+	local height = 1.15
+	local part = mk(
+		parent,
+		name,
+		Vector3.new(height, diameter, diameter),
+		at(x, 0.55 + height / 2, z) * CFrame.Angles(0, 0, math.rad(90)),
+		color,
+		Enum.PartType.Cylinder,
+		Enum.Material.SmoothPlastic
+	)
+	return part
+end
+
+local function egg(parent: Instance, name: string, x: number, y: number, z: number, scale: number, color: Color3)
+	local part = mk(parent, name, Vector3.new(1.7, 2.3, 1.7) * scale, at(x, y, z), color, Enum.PartType.Block)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = part
+	return part
+end
+
+function HomeGraybox.install()
+	if Vector3 == nil or Instance == nil or Color3 == nil then
+		return
+	end
+	ensureColors()
+	local Workspace = game:GetService("Workspace")
+	local lobby = Workspace:FindFirstChild("Lobby")
+	if lobby == nil or not lobby:IsA("Folder") then
+		local created = Instance.new("Folder")
+		created.Name = "Lobby"
+		created.Parent = Workspace
+		lobby = created
+	end
+	local previous = lobby:FindFirstChild("HomeGraybox")
+	if previous then
+		previous:Destroy()
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "HomeGraybox"
+	folder.Parent = lobby
+
+	local ringZ = HomeGraybox.RING_Z
+	local lipZ = HomeGraybox.LIP_Z
+	local laneZ0 = ringZ
+	local laneZ1 = lipZ - 1.2
+	local laneLen = laneZ1 - laneZ0
+	local laneCenterZ = (laneZ0 + laneZ1) / 2
+	local laneY = 0.78
+
+	mk(
+		folder,
+		"HomeLane",
+		Vector3.new(HomeGraybox.LANE_WIDTH, 0.28, laneLen),
+		at(0, laneY, laneCenterZ),
+		SHELL,
+		nil,
+		Enum.Material.SmoothPlastic
+	)
+	for _, side in { -1, 1 } do
+		mk(
+			folder,
+			if side < 0 then "HomeLaneEdgeW" else "HomeLaneEdgeE",
+			Vector3.new(0.55, 0.42, laneLen),
+			at(side * (HomeGraybox.LANE_WIDTH / 2 + 0.35), laneY + 0.08, laneCenterZ),
+			WOOD
+		)
+	end
+
+	-- Broken shell ring at the north end. Open in the middle; no egg inside.
+	local postH = 7
+	mk(folder, "HomeRingW", Vector3.new(1.5, postH, 1.5), at(-6.2, 0.5 + postH / 2, ringZ), RING)
+	mk(folder, "HomeRingE", Vector3.new(1.5, postH, 1.5), at(6.2, 0.5 + postH / 2, ringZ), RING)
+	mk(folder, "HomeRingLintel", Vector3.new(14.2, 1.3, 1.6), at(0, 0.5 + postH + 0.4, ringZ), RING)
+	mk(folder, "HomeRingChipW", Vector3.new(1.6, 1.2, 1.4), at(-3.6, 0.5 + postH + 1.2, ringZ), RING)
+	mk(folder, "HomeRingChipE", Vector3.new(1.6, 1.2, 1.4), at(3.6, 0.5 + postH + 1.2, ringZ), RING)
+
+	-- Deploy pad under the real pet row (z = 18). Wider than the lane so the
+	-- standing spots read; it does not move the pets.
+	mk(folder, "HomeDeployPad", Vector3.new(42, 0.2, 14), at(0, 0.66, 18), rgb(186, 154, 112))
+	-- Tall stands at the six code slots. Combat pets spawn in front of these
+	-- so the squad is obvious in the battle camera, not only from above.
+	local deployX = { -17.5, -10.5, -3.5, 3.5, 10.5, 17.5 }
+	local deployTint = {
+		rgb(242, 120, 64),
+		rgb(64, 150, 242),
+		rgb(96, 196, 110),
+		rgb(242, 214, 64),
+		rgb(232, 160, 196),
+		rgb(160, 130, 220),
+	}
+	for index, x in deployX do
+		mk(
+			folder,
+			"HomeDeployStand_" .. tostring(index),
+			Vector3.new(5.2, 7.2, 0.8),
+			at(x, 0.5 + 3.6, 16.8),
+			deployTint[index]
+		)
+	end
+
+	-- U-shaped grass berm. North lip is the visible base line (same z as judgment).
+	local lip = mk(folder, "HomeLip", Vector3.new(18, 0.9, 2.4), at(0, 0.95, lipZ), WOOD, nil, Enum.Material.Wood)
+	lip:SetAttribute("HomeR", 138)
+	lip:SetAttribute("HomeG", 96)
+	lip:SetAttribute("HomeB", 62)
+	local wallH = HomeGraybox.FORT_WALL_H
+	for _, side in { -1, 1 } do
+		local xSign = side
+		mk(
+			folder,
+			if side < 0 then "HomeBermOuterW" else "HomeBermOuterE",
+			Vector3.new(4.2, 1.3, 16),
+			at(xSign * 13.2, 0.5 + 0.65, 53),
+			BERM,
+			nil,
+			Enum.Material.Grass
+		)
+		mk(
+			folder,
+			if side < 0 then "HomeBermMidW" else "HomeBermMidE",
+			Vector3.new(3.2, 2.3, 14),
+			at(xSign * 11.1, 0.5 + 1.15, 53),
+			BERM,
+			nil,
+			Enum.Material.Grass
+		)
+		mk(
+			folder,
+			if side < 0 then "HomeBermInnerW" else "HomeBermInnerE",
+			Vector3.new(2.4, wallH, 12),
+			at(xSign * 9.2, 0.5 + wallH / 2, 53.5),
+			BERM,
+			nil,
+			Enum.Material.Grass
+		)
+	end
+	mk(folder, "HomeBermSouth", Vector3.new(20, 2.1, 3.4), at(0, 0.5 + 1.05, 61), BERM, nil, Enum.Material.Grass)
+	-- Deck the camera looks down on, so the fort reads as a nest and not a flat line.
+	mk(folder, "HomeFortDeck", Vector3.new(16, 0.35, 12), at(0, 1.15, 53), rgb(168, 140, 96), nil, Enum.Material.Wood)
+	-- Dirt apron so the horseshoe reads as sitting on the lawn, not in the air.
+	mk(folder, "HomeFortApron", Vector3.new(32, 0.22, 24), at(0, 0.58, 53), rgb(166, 124, 78), nil, Enum.Material.Ground)
+
+	-- South pen: cream pad, fence posts, display bowls, loose world eggs.
+	mk(folder, "HomePenPad", Vector3.new(52, 0.28, 34), at(0, 0.7, HomeGraybox.PEN_Z), CREAM)
+	local posts = {
+		{ -24, 64 },
+		{ 24, 64 },
+		{ -24, 90 },
+		{ 24, 90 },
+		{ -8, 92 },
+		{ 8, 92 },
+	}
+	for index, spot in posts do
+		local px, pz = spot[1], spot[2]
+		mk(
+			folder,
+			"HomeFence_" .. tostring(index),
+			Vector3.new(1.1, 2.4, 1.1),
+			at(px, 1.7, pz) * CFrame.Angles(0, 0, math.rad(90)),
+			WOOD,
+			Enum.PartType.Cylinder,
+			Enum.Material.Wood
+		)
+	end
+	for slotId, x in DISPLAY_X do
+		bowl(folder, "HomeBowl_" .. slotId, x, HomeGraybox.DISPLAY_Z, 6.2, BOWL)
+	end
+	egg(folder, "HomeWorldEggA", -8, 2.15, 67, 1.15, EGG)
+	egg(folder, "HomeWorldEggB", 11, 2.05, 69, 0.95, EGG)
+	egg(folder, "HomeWorldEggC", 2, 1.9, 64, 0.8, EGG_DIM)
+
+	-- Two incubator bowls on the west edge. One holds an egg, one is empty and darker.
+	bowl(folder, "HomeIncubatorFull", HomeGraybox.INCUBATOR_X, 70, 7.2, BOWL)
+	egg(folder, "HomeIncubatorEgg", HomeGraybox.INCUBATOR_X, 2.5, 70, 1.25, EGG)
+	bowl(folder, "HomeIncubatorEmpty", HomeGraybox.INCUBATOR_X, 80, 7.2, BOWL_EMPTY)
+
+	-- No distant green spheres. Those read as a floating fort and are not the nest.
+end
+
+function HomeGraybox.attachHpBar(parent: Instance, lineZ: number): any
+	if Vector3 == nil or Instance == nil or Color3 == nil then
+		return nil
+	end
+	ensureColors()
+	local width = 12
+	local back = mk(parent, "FortHpBack", Vector3.new(width + 0.4, 0.55, 1.15), at(0, 2.55, lineZ + 0.15), rgb(48, 32, 32))
+	local bar = mk(parent, "FortHpBar", Vector3.new(width, 0.4, 1.05), at(0, 2.58, lineZ + 0.15), rgb(196, 72, 64))
+	local board = Instance.new("BillboardGui")
+	board.Name = "FortHpText"
+	board.Size = UDim2.fromOffset(200, 36)
+	board.StudsOffset = Vector3.new(0, 2.4, 0)
+	board.AlwaysOnTop = true
+	board.Parent = back
+	local text = Instance.new("TextLabel")
+	text.Name = "Text"
+	text.BackgroundTransparency = 1
+	text.Size = UDim2.fromScale(1, 1)
+	text.Font = Enum.Font.GothamBold
+	text.TextScaled = true
+	text.TextColor3 = rgb(244, 239, 230)
+	text.TextStrokeTransparency = 0.4
+	text.Text = "基地"
+	text.Parent = board
+	local lip = nil
+	local lobby = game:GetService("Workspace"):FindFirstChild("Lobby")
+	local box = lobby and lobby:FindFirstChild("HomeGraybox")
+	if box then
+		lip = box:FindFirstChild("HomeLip")
+	end
+	return { bar = bar, back = back, label = text, lip = lip, fullWidth = width }
+end
+
+function HomeGraybox.setHpBar(anchor: any, hp: number, maxHp: number, wave: number)
+	if type(anchor) ~= "table" or anchor.bar == nil then
+		return
+	end
+	local frac = 0
+	if type(maxHp) == "number" and maxHp > 0 and type(hp) == "number" then
+		frac = math.clamp(hp / maxHp, 0, 1)
+	end
+	local w = math.max(0.15, anchor.fullWidth * frac)
+	local bar = anchor.bar
+	bar.Size = Vector3.new(w, bar.Size.Y, bar.Size.Z)
+	if anchor.label ~= nil then
+		anchor.label.Text = string.format("第 %d 波  基地 %d/%d", wave, math.floor(hp), math.floor(maxHp))
+	end
+end
+
+function HomeGraybox.flashLip(anchor: any)
+	if type(anchor) ~= "table" then
+		return
+	end
+	local lip = anchor.lip
+	if lip == nil or lip.Parent == nil then
+		return
+	end
+	local r = lip:GetAttribute("HomeR")
+	local g = lip:GetAttribute("HomeG")
+	local b = lip:GetAttribute("HomeB")
+	lip.Color = rgb(214, 92, 74)
+	task.delay(0.12, function()
+		if lip.Parent ~= nil and type(r) == "number" and type(g) == "number" and type(b) == "number" then
+			lip.Color = rgb(r, g, b)
+		end
+	end)
+end
+
+return HomeGraybox
