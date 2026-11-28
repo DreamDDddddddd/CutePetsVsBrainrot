@@ -154,13 +154,14 @@ hpLabel.Parent = hpBack
 
 local resultBanner = Instance.new("TextLabel")
 resultBanner.Name = "ResultBanner"
-resultBanner.AnchorPoint = Vector2.new(0.5, 0)
-resultBanner.Position = UDim2.new(0.5, 0, 0, 64)
-resultBanner.Size = UDim2.fromOffset(280, 64)
+resultBanner.AnchorPoint = Vector2.new(0.5, 1)
+resultBanner.Position = UDim2.new(0.5, 0, 1, -20)
+resultBanner.Size = UDim2.fromOffset(320, 84)
 resultBanner.BackgroundColor3 = INK
 resultBanner.BackgroundTransparency = 0.08
 resultBanner.Font = Enum.Font.GothamBold
-resultBanner.TextSize = 22
+resultBanner.TextSize = 28
+resultBanner.TextYAlignment = Enum.TextYAlignment.Top
 resultBanner.TextColor3 = CREAM
 resultBanner.TextWrapped = true
 resultBanner.Text = ""
@@ -168,6 +169,18 @@ resultBanner.Visible = false
 resultBanner.ZIndex = 24
 resultBanner.Parent = root
 corner(resultBanner, 10)
+local resultExit = Instance.new("TextLabel")
+resultExit.Name = "ResultExit"
+resultExit.BackgroundTransparency = 1
+resultExit.AnchorPoint = Vector2.new(0.5, 1)
+resultExit.Position = UDim2.new(0.5, 0, 1, -10)
+resultExit.Size = UDim2.new(1, -16, 0, 22)
+resultExit.Font = Enum.Font.Gotham
+resultExit.TextSize = 16
+resultExit.TextColor3 = CREAM
+resultExit.Text = ""
+resultExit.ZIndex = 25
+resultExit.Parent = resultBanner
 
 -- BR-01 (VFX-11): top-center Boss warn. Does not cover hpBack / bottom nav / squad.
 local bossWarnBanner = Instance.new("TextLabel")
@@ -433,8 +446,9 @@ modal.BackgroundColor3 = INK
 modal.BackgroundTransparency = 0.05
 -- Three small cards along the bottom so the lane stays visible (JD-06).
 modal.AnchorPoint = Vector2.new(0.5, 1)
-modal.Position = UDim2.new(0.5, 0, 1, -16)
-modal.Size = UDim2.fromOffset(380, 210)
+modal.Position = UDim2.new(0.5, 0, 1, -12)
+modal.Size = UDim2.new(0.72, 0, 0, 78)
+modal.BackgroundTransparency = 1
 modal.Visible = false
 modal.ZIndex = 30
 modal.Parent = root
@@ -445,12 +459,14 @@ modalTitle.Size = UDim2.new(1, 0, 0, 36)
 modalTitle.Font = Enum.Font.GothamBold
 modalTitle.TextSize = 18
 modalTitle.TextColor3 = GOLD
+modalTitle.Visible = false
 modalTitle.Text = "本局三选一"
 modalTitle.Parent = modal
 local modalClock = Instance.new("TextLabel")
 modalClock.BackgroundTransparency = 1
-modalClock.Position = UDim2.fromOffset(12, 34)
-modalClock.Size = UDim2.new(1, -24, 0, 40)
+modalClock.Position = UDim2.fromOffset(0, 0)
+modalClock.Size = UDim2.new(1, 0, 0, 18)
+modalClock.TextXAlignment = Enum.TextXAlignment.Center
 modalClock.Font = Enum.Font.Gotham
 modalClock.TextSize = 14
 modalClock.TextWrapped = true
@@ -461,11 +477,13 @@ modalClock.Text = ""
 modalClock.Parent = modal
 local modalList = Instance.new("Frame")
 modalList.BackgroundTransparency = 1
-modalList.Position = UDim2.fromOffset(12, 76)
-modalList.Size = UDim2.new(1, -24, 1, -88)
+modalList.Position = UDim2.fromOffset(0, 22)
+modalList.Size = UDim2.new(1, 0, 0, 52)
 modalList.Parent = modal
 local modalLayout = Instance.new("UIListLayout")
+modalLayout.FillDirection = Enum.FillDirection.Horizontal
 modalLayout.Padding = UDim.new(0, 8)
+modalLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 modalLayout.Parent = modalList
 
 -- UX-02: non-modal, closable light tip. Sits under the hint, above combat HP
@@ -1636,11 +1654,14 @@ render = function()
 	local ended = combat and match ~= nil and (match.status == "victory" or match.status == "defeat")
 	resultBanner.Visible = ended == true
 	if match ~= nil and match.status == "victory" then
-		resultBanner.Text = "本局胜利\n正在回大厅"
+		resultBanner.Text = "本局胜利"
+		resultExit.Text = "正在回大厅"
 	elseif match ~= nil and match.status == "defeat" then
-		resultBanner.Text = "本局失败\n正在回大厅"
+		resultBanner.Text = "本局失败"
+		resultExit.Text = "正在回大厅"
 	else
 		resultBanner.Text = ""
+		resultExit.Text = ""
 	end
 
 	local shield = if match ~= nil then match.shield else nil
@@ -2024,9 +2045,12 @@ render = function()
 	if rogueSlot.visible == true and offer and offer.cards then
 		local pickOfferId = offer.offerId
 		for _, card in offer.cards do
-			button(modalList, card.displayName .. "  " .. card.detail, 1, GOLD, function()
+			local cardBtn = button(modalList, card.displayName .. "  " .. card.detail, 1, GOLD, function()
 				fire("PickRogueCard", { cardId = card.id, offerId = pickOfferId })
 			end)
+			cardBtn.Size = UDim2.new(1 / 3, -6, 1, 0)
+			cardBtn.TextWrapped = true
+			cardBtn.TextSize = 13
 		end
 		startRogueClock()
 	end
