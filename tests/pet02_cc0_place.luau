@@ -10,6 +10,7 @@ end
 local mesh = require("../src/ReplicatedStorage/Pet02Cc0/Mesh")
 local albedo = require("../src/ReplicatedStorage/Pet02Cc0/Albedo")
 local AlbedoRle = require("../src/ReplicatedStorage/Pet02Cc0/AlbedoRle")
+local HostVis = require("../src/ReplicatedStorage/Pet02Cc0/HostVis")
 
 if mesh.sourceGlbSha256 ~= "23b9d32796651b697cb88db5f552c4a467be4be1b51e8614e638208739dbffd6" then
 	fail("mesh GLB sha256 mismatch")
@@ -101,6 +102,66 @@ end
 local glb = fs.readFile("assets/pet02-cc0/pet_02_spark_fox_cc0.glb")
 if #glb ~= 449516 then
 	fail("glb byte size changed")
+end
+
+local function fakePart(transparency: number, petId: string?): any
+	local attrs: { [string]: any } = {}
+	if petId ~= nil then
+		attrs.PetId = petId
+	end
+	return {
+		Transparency = transparency,
+		GetAttribute = function(_self: any, name: string): any
+			return attrs[name]
+		end,
+		SetAttribute = function(_self: any, name: string, value: any)
+			attrs[name] = value
+		end,
+	}
+end
+
+-- 1) After hiding the cube host, the fox mesh must stay opaque.
+local statue = fakePart(0, nil)
+HostVis.hideHost(statue)
+if statue.Transparency ~= 1 then
+	fail("hideHost should hide the cube host")
+end
+local foxTransparency = HostVis.foxTransparencyAfterHide(statue)
+if foxTransparency ~= 0 then
+	fail("fox Transparency must be 0 after host hide, got " .. tostring(foxTransparency))
+end
+
+-- 2) Display slot sync after the host is hidden must keep the fox.
+local pad = fakePart(0, "pet_02")
+if not HostVis.shouldShowDisplayFox(pad, false) then
+	fail("display pet_02 should show fox before hide")
+end
+HostVis.hideHost(pad)
+if pad.Transparency < 1 then
+	fail("display host should be hidden")
+end
+if not HostVis.shouldShowDisplayFox(pad, false) then
+	fail("later display sync must not drop fox just because host Transparency is 1")
+end
+if HostVis.shouldShowDisplayFox(pad, true) then
+	fail("display fox should hide during combat")
+end
+
+-- 3) hideHost must not rewrite an existing LobbyTransparency restore value to 1.
+local restored = fakePart(0, "pet_02")
+restored:SetAttribute("LobbyTransparency", 0)
+HostVis.hideHost(restored)
+if restored:GetAttribute("LobbyTransparency") ~= 0 then
+	fail("hideHost must keep existing LobbyTransparency, got " .. tostring(restored:GetAttribute("LobbyTransparency")))
+end
+local fresh = fakePart(0, nil)
+HostVis.hideHost(fresh)
+if fresh:GetAttribute("LobbyTransparency") ~= 0 then
+	fail("first hideHost should remember original transparency 0")
+end
+HostVis.hideHost(fresh)
+if fresh:GetAttribute("LobbyTransparency") ~= 0 then
+	fail("second hideHost must not change LobbyTransparency to 1")
 end
 
 print("PASS pet02 cc0 place bake")

@@ -10,8 +10,10 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local DisplayBaseService = require(script.Parent.DisplayBaseService)
-local meshData = require(ReplicatedStorage:WaitForChild("Pet02Cc0"):WaitForChild("Mesh"))
-local BuildMesh = require(ReplicatedStorage:WaitForChild("Pet02Cc0"):WaitForChild("BuildMesh"))
+local petFolder = ReplicatedStorage:WaitForChild("Pet02Cc0")
+local meshData = require(petFolder:WaitForChild("Mesh"))
+local BuildMesh = require(petFolder:WaitForChild("BuildMesh"))
+local HostVis = require(petFolder:WaitForChild("HostVis"))
 
 local TAG = "Pet02Cc0"
 local GROUND_Y = 0.5 -- Lobby.Floor top (center Y=0, height 1)
@@ -19,15 +21,6 @@ local STATUE_NAME = "Statue_pet_02"
 
 local template: any = nil
 local visuals: { [any]: any } = {}
-
-local function hideHost(part: any)
-	if part:GetAttribute("Pet02Cc0HostHidden") == true then
-		return
-	end
-	part:SetAttribute("Pet02Cc0HostHidden", true)
-	part:SetAttribute("LobbyTransparency", 1)
-	part.Transparency = 1
-end
 
 local function destroyVisual(host: any)
 	local visual = visuals[host]
@@ -50,9 +43,10 @@ local function ensureFox(host: any, x: number, groundY: number, z: number, yaw: 
 		visual.Parent = host.Parent
 		visuals[host] = visual
 	end
-	hideHost(host)
+	HostVis.hideHost(host)
 	BuildMesh.placeOnGround(visual, x, groundY, z, yaw)
-	visual.Transparency = if host.Transparency >= 1 then 1 else 0
+	-- Host cube is hidden; the fox mesh itself stays visible.
+	visual.Transparency = HostVis.foxTransparencyAfterHide(host)
 end
 
 local function lobbyFolder(): any
@@ -70,7 +64,7 @@ local function placeLobbyStatue()
 	end
 	if DisplayBaseService.inCombat() then
 		destroyVisual(statue)
-		hideHost(statue)
+		HostVis.hideHost(statue)
 		return
 	end
 	-- Statue sits at z=-12; yaw 0 keeps the authored +X facing.
@@ -82,11 +76,11 @@ local function syncDisplaySlots()
 	if lobby == nil then
 		return
 	end
+	local inCombat = DisplayBaseService.inCombat()
 	for _, slotId in { "S1", "S2", "S3", "S4", "S5" } do
 		local pad = lobby:FindFirstChild("Display_" .. slotId)
 		if pad and pad:IsA("BasePart") then
-			local petId = pad:GetAttribute("PetId")
-			if petId == "pet_02" and not DisplayBaseService.inCombat() and pad.Transparency < 1 then
+			if HostVis.shouldShowDisplayFox(pad, inCombat) then
 				local groundY = pad.Position.Y - pad.Size.Y * 0.5
 				ensureFox(pad, pad.Position.X, groundY, pad.Position.Z, 0)
 			else
