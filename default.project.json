@@ -15,6 +15,9 @@
       "Shared": {
         "$path": "src/ReplicatedStorage/Shared"
       },
+      "Pet02Cc0": {
+        "$path": "src/ReplicatedStorage/Pet02Cc0"
+      },
       "DesignTables": {
         "$className": "Folder",
         "PetsCsv": {

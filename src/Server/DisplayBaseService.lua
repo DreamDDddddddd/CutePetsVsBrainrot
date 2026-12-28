@@ -298,6 +298,7 @@ function DisplayBaseService.sync(profile: any, bundle: any)
 		local tiers = sizeTiers()
 		local basePos = slotOffset()[slotId]
 		if pet then
+			part:SetAttribute("PetId", pet.pet_id)
 			local template = bundle.pets.byId[pet.pet_id]
 			local scale = tiers.scaleOf(pet.size_tier, "display")
 			local sx, sy, sz = tiers.displaySize(scale)
@@ -315,6 +316,7 @@ function DisplayBaseService.sync(profile: any, bundle: any)
 			textLabel.TextTransparency = 0
 			part.Material = Enum.Material.SmoothPlastic
 		else
+			part:SetAttribute("PetId", "")
 			local scale = 1.0
 			local sx, sy, sz = tiers.displaySize(scale)
 			part.Size = Vector3.new(sx, sy, sz)

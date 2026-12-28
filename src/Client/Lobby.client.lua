@@ -1211,9 +1211,10 @@ local function applyCamera()
 	if keep then
 		local focus = match.focus
 		camera.CameraType = Enum.CameraType.Scriptable
+		-- Stay behind the pet line (PET_Z=18) but lower/closer so ~3-stud units read.
 		camera.CFrame = CFrame.lookAt(
-			Vector3.new(focus[1], focus[2] + 52, focus[3] + 38),
-			Vector3.new(focus[1], focus[2] + 2, focus[3])
+			Vector3.new(focus[1], focus[2] + 20, focus[3] + 38),
+			Vector3.new(focus[1], focus[2] + 3, focus[3] + 8)
 		)
 	elseif camera.CameraType == Enum.CameraType.Scriptable then
 		camera.CameraType = Enum.CameraType.Custom

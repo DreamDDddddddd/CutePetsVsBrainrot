@@ -98,7 +98,10 @@ local function dressSign()
 		label.Size = UDim2.fromScale(1, 1)
 		label.Font = Enum.Font.GothamBold
 		label.TextColor3 = Color3.fromRGB(244, 239, 230)
-		label.TextScaled = true
+		-- TextScaled filled the 22x8 stud Sign and read as a giant world overlay.
+		label.TextScaled = false
+		label.TextSize = 56
+		label.TextWrapped = true
 		label.Text = "Cute Pets vs Brainrot"
 		label.Parent = gui
 	end

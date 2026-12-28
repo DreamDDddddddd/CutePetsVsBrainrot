@@ -289,6 +289,20 @@ else
 	blocking_fail=1
 fi
 
+echo
+echo "== pet02 cc0 place =="
+echo "headless bake check: OBJ UV mesh tables + 1024 albedo RLE; not a Studio render"
+if ! command -v lune >/dev/null 2>&1; then
+	echo "lune is not on PATH (install the tools with: rokit install)"
+	echo "FAIL pet02 cc0 place"
+	blocking_fail=1
+elif lune run tests/pet02_cc0_place.luau; then
+	echo "PASS pet02 cc0 place"
+else
+	echo "FAIL pet02 cc0 place"
+	blocking_fail=1
+fi
+
 echo "== IgnoreGuiInset =="
 if ! command -v rg >/dev/null 2>&1; then
 	echo "rg is not on PATH"
