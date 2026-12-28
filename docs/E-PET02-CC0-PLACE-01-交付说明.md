@@ -3,6 +3,7 @@
 - 日期：2026-12-28
 - 基线：`df2f4c4aad2f0095311b975697ad69407aa9b76d`
 - 分支：`cursor/pet02-cc0-place-3cc3`
+- 提交：`e0848b87fdfbe7e3e462240e9a053737e3ead32c`
 - 草稿 PR：https://cursor.com/codebase/hanchen-ding/CutePetsVsBrainrot/pull/14
 - 结论：独立试样包已从该基线做出。火花狐 CC0 二改按真实网格 + 1024 albedo 接入，未用方块、灰盒或旧 v6i 纯色拆分顶替。审收指出的三处“狐狸被自己藏起来”已在同一分支修好。这不是 Studio 通过，也不是合并。
 
