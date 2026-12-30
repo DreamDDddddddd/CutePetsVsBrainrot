@@ -291,7 +291,7 @@ fi
 
 echo
 echo "== pet02 cc0 place =="
-echo "headless bake check: OBJ UV mesh tables + 1024 albedo RLE; not a Studio render"
+echo "headless bake check: mesh/albedo, client path, ground, yaw, hide, camera, combat log; not a Studio render"
 if ! command -v lune >/dev/null 2>&1; then
 	echo "lune is not on PATH (install the tools with: rokit install)"
 	echo "FAIL pet02 cc0 place"

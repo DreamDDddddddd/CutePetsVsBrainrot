@@ -23,6 +23,7 @@ local EggOdds = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("E
 local ValidationLevel = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("ValidationLevel"))
 local RogueOffer = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RogueOffer"))
 local CollectionFeedback = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CollectionFeedback"))
+local SceneLog = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("SceneLog"))
 local ConfigFolder = ReplicatedStorage:WaitForChild("Config")
 local EggPoolsCfg = require(ConfigFolder:WaitForChild("EggPools"))
 local PetsCfg = require(ConfigFolder:WaitForChild("Pets"))
@@ -1211,10 +1212,11 @@ local function applyCamera()
 	if keep then
 		local focus = match.focus
 		camera.CameraType = Enum.CameraType.Scriptable
-		-- Stay behind the pet line (PET_Z=18) but lower/closer so ~3-stud units read.
+		-- Sit behind the base (Z=48) so the default view shows the defend target,
+		-- the pet line (Z=18), and the lane where enemies walk in from -Z.
 		camera.CFrame = CFrame.lookAt(
-			Vector3.new(focus[1], focus[2] + 20, focus[3] + 38),
-			Vector3.new(focus[1], focus[2] + 3, focus[3] + 8)
+			Vector3.new(focus[1], focus[2] + 18, focus[3] + 56),
+			Vector3.new(focus[1], focus[2] + 3, focus[3] + 14)
 		)
 	elseif camera.CameraType == Enum.CameraType.Scriptable then
 		camera.CameraType = Enum.CameraType.Custom
@@ -1691,10 +1693,8 @@ render = function()
 		labelText.Parent = craftHost
 	end
 
-	local lines = {}
-	for _, line in state.log do
-		table.insert(lines, line)
-	end
+	local sceneMode = if state.sceneMode == "combat" or inCombat() then "combat" else "display"
+	local lines = SceneLog.visibleLines(state.log, sceneMode)
 	logLabel.Text = table.concat(lines, "\n")
 
 	clear(modalList)

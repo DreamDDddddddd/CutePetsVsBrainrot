@@ -49,4 +49,16 @@ function HostVis.shouldShowDisplayFox(part: any, inCombat: boolean): boolean
 	return HostVis.hostOriginallyShown(part)
 end
 
+-- Restore the cube only after the fox overlay is gone. Combat dressing stays hidden separately.
+function HostVis.restoreHost(part: any)
+	setAttr(part, "Pet02Cc0HostHidden", false)
+	setAttr(part, "Pet02Cc0Active", false)
+	local stored = attr(part, "LobbyTransparency")
+	if type(stored) == "number" then
+		part.Transparency = stored
+	else
+		part.Transparency = 0
+	end
+end
+
 return HostVis

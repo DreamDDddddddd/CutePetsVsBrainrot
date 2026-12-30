@@ -1,9 +1,8 @@
 --!strict
--- Sample placement for pet_02 spark fox CC0 remix.
--- Runtime EditableMesh: the fox appears after Play, not in Edit-mode greybox.
--- Texture is applied on the client; the server does not create EditableImage.
+-- Server marks pet_02 hosts and hides the cube. The client rebuilds the fox mesh
+-- locally from ReplicatedStorage.Pet02Cc0, because runtime EditableMesh content
+-- does not reliably replicate to clients.
 
-local AssetService = game:GetService("AssetService")
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,148 +10,119 @@ local Workspace = game:GetService("Workspace")
 
 local DisplayBaseService = require(script.Parent.DisplayBaseService)
 local petFolder = ReplicatedStorage:WaitForChild("Pet02Cc0")
-local meshData = require(petFolder:WaitForChild("Mesh"))
-local BuildMesh = require(petFolder:WaitForChild("BuildMesh"))
 local HostVis = require(petFolder:WaitForChild("HostVis"))
+local PlaceMath = require(petFolder:WaitForChild("PlaceMath"))
 
-local TAG = "Pet02Cc0"
-local GROUND_Y = 0.5 -- Lobby.Floor top (center Y=0, height 1)
+local HOST_TAG = "Pet02Cc0Host"
 local STATUE_NAME = "Statue_pet_02"
+local activeHosts: { [any]: boolean } = {}
 
-local template: any = nil
-local visuals: { [any]: any } = {}
-
-local function destroyVisual(host: any)
-	local visual = visuals[host]
-	if visual then
-		visual:Destroy()
-		visuals[host] = nil
+local function alignNameplate(host: any, scale: number)
+	local board = host:FindFirstChild("SlotLabel")
+	if board == nil then
+		board = host:FindFirstChildOfClass("BillboardGui")
+	end
+	if board and board:IsA("BillboardGui") then
+		board.StudsOffset = Vector3.new(0, PlaceMath.nameplateOffset(host.Position.Y, scale, PlaceMath.groundY()), 0)
 	end
 end
 
-local function ensureFox(host: any, x: number, groundY: number, z: number, yaw: number?)
-	if template == nil then
-		return
-	end
-	local visual = visuals[host]
-	if visual == nil or visual.Parent == nil then
-		visual = template:Clone()
-		visual.Name = "Pet02Cc0Fox"
-		visual:SetAttribute("Pet02Cc0", true)
-		CollectionService:AddTag(visual, TAG)
-		visual.Parent = host.Parent
-		visuals[host] = visual
-	end
+local function markHost(host: any, scale: number, yaw: number)
 	HostVis.hideHost(host)
-	BuildMesh.placeOnGround(visual, x, groundY, z, yaw)
-	-- Host cube is hidden; the fox mesh itself stays visible.
-	visual.Transparency = HostVis.foxTransparencyAfterHide(host)
+	host:SetAttribute("Pet02Cc0Active", true)
+	host:SetAttribute("Pet02Cc0Scale", scale)
+	host:SetAttribute("Pet02Cc0Yaw", yaw)
+	host:SetAttribute("Pet02Cc0GroundY", PlaceMath.groundY())
+	CollectionService:AddTag(host, HOST_TAG)
+	alignNameplate(host, scale)
+	activeHosts[host] = true
+end
+
+local function clearHost(host: any, restore: boolean)
+	if host ~= nil then
+		host:SetAttribute("Pet02Cc0Active", false)
+		CollectionService:RemoveTag(host, HOST_TAG)
+		if restore then
+			HostVis.restoreHost(host)
+		end
+	end
+	activeHosts[host] = nil
 end
 
 local function lobbyFolder(): any
 	return Workspace:FindFirstChild("Lobby")
 end
 
-local function placeLobbyStatue()
+local function syncAll()
 	local lobby = lobbyFolder()
-	if lobby == nil then
-		return
-	end
-	local statue = lobby:FindFirstChild(STATUE_NAME)
-	if statue == nil or not statue:IsA("BasePart") then
-		return
-	end
-	if DisplayBaseService.inCombat() then
-		destroyVisual(statue)
-		HostVis.hideHost(statue)
-		return
-	end
-	-- Statue sits at z=-12; yaw 0 keeps the authored +X facing.
-	ensureFox(statue, statue.Position.X, GROUND_Y, statue.Position.Z, 0)
-end
-
-local function syncDisplaySlots()
-	local lobby = lobbyFolder()
-	if lobby == nil then
-		return
-	end
 	local inCombat = DisplayBaseService.inCombat()
-	for _, slotId in { "S1", "S2", "S3", "S4", "S5" } do
-		local pad = lobby:FindFirstChild("Display_" .. slotId)
-		if pad and pad:IsA("BasePart") then
-			if HostVis.shouldShowDisplayFox(pad, inCombat) then
-				local groundY = pad.Position.Y - pad.Size.Y * 0.5
-				ensureFox(pad, pad.Position.X, groundY, pad.Position.Z, 0)
+	local seen: { [any]: boolean } = {}
+
+	if lobby then
+		local statue = lobby:FindFirstChild(STATUE_NAME)
+		if statue and statue:IsA("BasePart") then
+			if inCombat then
+				if activeHosts[statue] then
+					clearHost(statue, false)
+				end
+				HostVis.hideHost(statue)
 			else
-				destroyVisual(pad)
+				markHost(statue, 1, PlaceMath.lobbyYaw())
+				seen[statue] = true
+			end
+		end
+
+		for _, slotId in { "S1", "S2", "S3", "S4", "S5" } do
+			local pad = lobby:FindFirstChild("Display_" .. slotId)
+			if pad and pad:IsA("BasePart") then
+				if HostVis.shouldShowDisplayFox(pad, inCombat) then
+					local scale = PlaceMath.scaleFromHost("display", pad.Size.Y)
+					markHost(pad, scale, PlaceMath.lobbyYaw())
+					seen[pad] = true
+				elseif activeHosts[pad] then
+					clearHost(pad, not inCombat)
+				end
 			end
 		end
 	end
-end
 
-local function syncCombatPets()
-	local lobby = lobbyFolder()
 	local roots = { Workspace }
 	if lobby then
 		table.insert(roots, lobby)
 	end
-	local seen: { [any]: boolean } = {}
 	for _, root in roots do
 		for _, child in root:GetChildren() do
 			if child:IsA("Folder") and string.sub(child.Name, 1, 6) == "Match_" then
 				for _, body in child:GetChildren() do
 					if body:IsA("BasePart") and body.Name == "pet_02" then
+						local scale = PlaceMath.scaleFromHost("battle", body.Size.Y)
+						markHost(body, scale, PlaceMath.combatYaw())
 						seen[body] = true
-						local groundY = body.Position.Y - body.Size.Y * 0.5
-						ensureFox(body, body.Position.X, groundY, body.Position.Z, 0)
 					end
 				end
 			end
 		end
 	end
-	for host, _ in visuals do
-		if host.Name == "pet_02" and seen[host] ~= true then
-			destroyVisual(host)
+
+	for host, _ in activeHosts do
+		if seen[host] ~= true then
+			-- Combat dressing stays hidden by DisplayBaseService. Lobby restore only after the overlay ends.
+			clearHost(host, host.Parent ~= nil and not inCombat)
 		end
 	end
 end
 
-local function boot()
-	local ok, err = pcall(function()
-		local editableMesh = BuildMesh.createEditableMesh(AssetService, meshData)
-		template = BuildMesh.createMeshPart(AssetService, editableMesh)
-		template.Name = "Pet02Cc0Template"
-		template.Parent = nil
-		CollectionService:AddTag(template, TAG)
-	end)
-	if not ok then
-		warn("[Pet02Cc0] mesh build failed; fox sample not placed. " .. tostring(err))
+DisplayBaseService.setDressHook(syncAll)
+syncAll()
+
+local acc = 0
+RunService.Heartbeat:Connect(function(dt)
+	acc += dt
+	if acc < 0.2 then
 		return
 	end
-	print("[Pet02Cc0] spark fox CC0 mesh ready (runtime, Play). faces=" .. tostring(meshData.faceCount))
+	acc = 0
+	syncAll()
+end)
 
-	placeLobbyStatue()
-	syncDisplaySlots()
-	syncCombatPets()
-
-	local acc = 0
-	RunService.Heartbeat:Connect(function(dt)
-		acc += dt
-		if acc < 0.2 then
-			return
-		end
-		acc = 0
-		placeLobbyStatue()
-		syncDisplaySlots()
-		syncCombatPets()
-		for host, visual in visuals do
-			if host.Parent == nil then
-				destroyVisual(host)
-			elseif visual.Parent ~= host.Parent then
-				visual.Parent = host.Parent
-			end
-		end
-	end)
-end
-
-boot()
+print("[Pet02Cc0] host markers ready; client rebuilds the spark fox mesh after Play")

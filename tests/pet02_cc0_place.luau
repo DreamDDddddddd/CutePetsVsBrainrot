@@ -11,6 +11,9 @@ local mesh = require("../src/ReplicatedStorage/Pet02Cc0/Mesh")
 local albedo = require("../src/ReplicatedStorage/Pet02Cc0/Albedo")
 local AlbedoRle = require("../src/ReplicatedStorage/Pet02Cc0/AlbedoRle")
 local HostVis = require("../src/ReplicatedStorage/Pet02Cc0/HostVis")
+local PlaceMath = require("../src/ReplicatedStorage/Pet02Cc0/PlaceMath")
+local ClientAssets = require("../src/ReplicatedStorage/Pet02Cc0/ClientAssets")
+local SceneLog = require("../src/ReplicatedStorage/Shared/SceneLog")
 
 if mesh.sourceGlbSha256 ~= "23b9d32796651b697cb88db5f552c4a467be4be1b51e8614e638208739dbffd6" then
 	fail("mesh GLB sha256 mismatch")
@@ -162,6 +165,161 @@ end
 HostVis.hideHost(fresh)
 if fresh:GetAttribute("LobbyTransparency") ~= 0 then
 	fail("second hideHost must not change LobbyTransparency to 1")
+end
+
+-- A01: client rebuilds mesh; server only marks hosts.
+local serverPlace = fs.readFile("src/Server/Pet02Cc0Place.server.lua")
+local clientVisual = fs.readFile("src/Client/Pet02Cc0Texture.client.lua")
+if string.find(serverPlace, "CreateEditableMesh", 1, true) ~= nil then
+	fail("server must not own the replicated fox mesh")
+end
+if
+	string.find(clientVisual, "CreateEditableMesh", 1, true) == nil
+	and string.find(clientVisual, "BuildMesh", 1, true) == nil
+then
+	fail("client must rebuild the fox mesh")
+end
+if string.find(clientVisual, "AlbedoRle", 1, true) == nil then
+	fail("client must rebuild the albedo")
+end
+if string.find(serverPlace, "Pet02Cc0Host", 1, true) == nil then
+	fail("server must tag fox hosts for the client")
+end
+
+-- A02: statue / display / battle feet sit on the floor/lane top, not the cube bottom.
+if PlaceMath.groundY() ~= 0.5 then
+	fail("ground top must be 0.5")
+end
+local displayBottom = 2.4 - 3.2 * 0.5
+local battleBottom = 2.4 - 3.5 * 0.5
+if displayBottom <= PlaceMath.groundY() or battleBottom <= PlaceMath.groundY() then
+	fail("fixture host bottoms should sit above the floor")
+end
+for _, scale in { 0.6, 1.0, 1.8 } do
+	local center = PlaceMath.centerY(PlaceMath.groundY(), scale)
+	local feet = center - PlaceMath.foxHeight(scale) * 0.5
+	if math.abs(feet - 0.5) > 1e-6 then
+		fail("scaled fox feet must stay on ground, scale=" .. tostring(scale))
+	end
+end
+
+-- A03: combat fox faces -Z; lobby fox faces +Z.
+local cx, cz = PlaceMath.forwardAfterYaw(PlaceMath.combatYaw())
+if math.abs(cx) > 1e-6 or cz > -0.99 then
+	fail("combat yaw must face -Z, got " .. tostring(cx) .. "," .. tostring(cz))
+end
+local lx, lz = PlaceMath.forwardAfterYaw(PlaceMath.lobbyYaw())
+if math.abs(lx) > 1e-6 or lz < 0.99 then
+	fail("lobby yaw must face +Z, got " .. tostring(lx) .. "," .. tostring(lz))
+end
+if string.find(serverPlace, "PlaceMath.combatYaw", 1, true) == nil then
+	fail("combat placement must use combat yaw")
+end
+
+-- A04: restore path exists; display fox stays after hide; combat hides display fox.
+local slot = fakePart(0, "pet_02")
+HostVis.hideHost(slot)
+if not HostVis.shouldShowDisplayFox(slot, false) then
+	fail("hidden display host must still keep the fox")
+end
+HostVis.restoreHost(slot)
+if slot.Transparency ~= 0 or slot:GetAttribute("Pet02Cc0HostHidden") == true then
+	fail("restoreHost must put the cube back and clear the hide flag")
+end
+local displaySrc = fs.readFile("src/Server/DisplayBaseService.lua")
+if string.find(displaySrc, "Pet02Cc0HostHidden", 1, true) == nil then
+	fail("DisplayBaseService restore must respect fox host hide")
+end
+
+-- A05: in-flight lock, cache only after success, limited retry.
+local assets = ClientAssets.new()
+if ClientAssets.beginColor(assets) ~= "start" then
+	fail("first color begin should start")
+end
+if ClientAssets.beginColor(assets) ~= "wait" then
+	fail("second color begin must wait while in flight")
+end
+ClientAssets.failColor(assets, "boom")
+if assets.color ~= nil then
+	fail("failed color must not stay cached")
+end
+if ClientAssets.beginColor(assets) ~= "start" then
+	fail("color should retry after failure")
+end
+ClientAssets.commitColor(assets, { id = 1 })
+if ClientAssets.beginColor(assets) ~= "ready" then
+	fail("committed color should be reused")
+end
+if ClientAssets.beginPaint(assets, "fox") ~= "start" then
+	fail("paint should start")
+end
+if ClientAssets.beginPaint(assets, "fox") ~= "wait" then
+	fail("paint must dedupe in flight")
+end
+ClientAssets.failPaint(assets, "fox", "nope")
+if ClientAssets.beginPaint(assets, "fox") ~= "start" then
+	fail("paint should retry after failure")
+end
+ClientAssets.failPaint(assets, "fox", "nope")
+if ClientAssets.beginPaint(assets, "fox") ~= "start" then
+	fail("paint should allow the last retry")
+end
+ClientAssets.failPaint(assets, "fox", "nope")
+if ClientAssets.beginPaint(assets, "fox") ~= "exhausted" then
+	fail("paint retries must be bounded")
+end
+
+-- A06: fox height follows host SizeTiers scale; nameplate sits above the scaled fox.
+if math.abs(PlaceMath.foxHeight(1.8) - 3.6 * 1.8) > 1e-6 then
+	fail("fox height must scale")
+end
+if math.abs(PlaceMath.scaleFromHost("battle", 3.5 * 0.6) - 0.6) > 1e-6 then
+	fail("battle host size must recover scale")
+end
+if math.abs(PlaceMath.scaleFromHost("display", 3.2 * 1.8) - 1.8) > 1e-6 then
+	fail("display host size must recover scale")
+end
+local plate = PlaceMath.nameplateOffset(2.4, 1, 0.5)
+if plate <= 3.6 * 0.5 then
+	fail("nameplate must sit above the fox")
+end
+
+-- A07: default combat camera sees base, pets, and the lane.
+local camX, camY, camZ, lookX, lookY, lookZ = PlaceMath.cameraPose(0, 0, 0)
+if camZ <= PlaceMath.BASE_Z then
+	fail("camera must sit behind the base")
+end
+if not PlaceMath.inFrontOfCamera(camX, camY, camZ, lookX, lookY, lookZ, 0, 3, PlaceMath.BASE_Z) then
+	fail("base must be in front of the camera")
+end
+if not PlaceMath.inFrontOfCamera(camX, camY, camZ, lookX, lookY, lookZ, 0, 2.4, PlaceMath.PET_Z) then
+	fail("pets must be in front of the camera")
+end
+if not PlaceMath.inFrontOfCamera(camX, camY, camZ, lookX, lookY, lookZ, 0, 1, PlaceMath.LANE_Z) then
+	fail("lane must be in front of the camera")
+end
+local lobbyCam = fs.readFile("src/Client/Lobby.client.lua")
+if string.find(lobbyCam, "focus[3] + 56", 1, true) == nil then
+	fail("Lobby camera Z must sit behind the base")
+end
+
+-- A08: combat log hides lobby tutorial and egg-pool lines.
+local mixed = {
+	"棉花羊已入队。可以抽蛋、推草地关隘、再合成。",
+	"蛋币不够",
+	"第 1 / 10 波",
+	"草地关隘清空。",
+}
+local combatLines = SceneLog.visibleLines(mixed, "combat")
+if #combatLines ~= 2 or combatLines[1] ~= "第 1 / 10 波" then
+	fail("combat log must drop lobby tutorial and egg hints")
+end
+local lobbyLines = SceneLog.visibleLines(mixed, "display")
+if #lobbyLines ~= 4 then
+	fail("lobby log should keep lobby lines")
+end
+if string.find(lobbyCam, "SceneLog.visibleLines", 1, true) == nil then
+	fail("client must filter combat log by scene")
 end
 
 print("PASS pet02 cc0 place bake")

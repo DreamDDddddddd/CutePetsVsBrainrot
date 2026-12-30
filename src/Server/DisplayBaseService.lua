@@ -7,6 +7,17 @@ local DisplayBaseService = {}
 
 local owner: Player? = nil
 local HEADLESS = (Vector3 == nil)
+local dressHook: (() -> ())? = nil
+
+function DisplayBaseService.setDressHook(hook: (() -> ())?)
+	dressHook = hook
+end
+
+local function notifyDress()
+	if dressHook ~= nil then
+		dressHook()
+	end
+end
 
 local ReplicatedStorage: any = nil
 local Workspace: any = nil
@@ -152,8 +163,13 @@ end
 local function applyShown(part: any, shown: boolean)
 	remember(part)
 	if shown then
-		local stored = part:GetAttribute("LobbyTransparency")
-		part.Transparency = if type(stored) == "number" then stored else 0
+		-- A fox overlay owns this host: keep the cube hidden so restore cannot flash the block.
+		if part:GetAttribute("Pet02Cc0HostHidden") == true then
+			part.Transparency = 1
+		else
+			local stored = part:GetAttribute("LobbyTransparency")
+			part.Transparency = if type(stored) == "number" then stored else 0
+		end
 	else
 		part.Transparency = 1
 	end
@@ -262,6 +278,7 @@ function DisplayBaseService.tryEnter(player: Player): boolean
 	for _, part in dressingParts() do
 		applyShown(part, false)
 	end
+	notifyDress()
 	return true
 end
 
@@ -275,6 +292,7 @@ function DisplayBaseService.leave(player: Player)
 	for _, part in dressingParts() do
 		applyShown(part, true)
 	end
+	notifyDress()
 end
 
 function DisplayBaseService.sync(profile: any, bundle: any)
@@ -333,6 +351,7 @@ function DisplayBaseService.sync(profile: any, bundle: any)
 			textLabel.TextTransparency = 0.25
 		end
 	end
+	notifyDress()
 end
 
 return DisplayBaseService
