@@ -2,6 +2,7 @@
 
 - 日期：2026-12-30
 - 分支：`cursor/pet02-cc0-place-3cc3`
+- 提交：`d8fb05f0aa14699333edeeca7d0a1ddf86f048f1`
 - 草稿 PR：https://cursor.com/codebase/hanchen-ding/CutePetsVsBrainrot/pull/14 （保持 draft，未合并）
 - 结论：复验退回的 11 项已在同一分支一次修完。A03 朝向保持。A09 / A10 未动。这不是 Studio Play 通过。B01–B16 全部未验。
 
