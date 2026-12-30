@@ -279,10 +279,15 @@ function StateView.build(profile: any, bundle: any, matchState: any, studio: boo
 		then profile.squadAlert
 		else nil
 	local hint = "开始草地关隘，或继续养成。"
-	if matchState and matchState.active and matchState.status == "rogue" then
+	local matchStatus = if matchState then matchState.status else nil
+	if matchStatus == "rogue" then
 		hint = "选一张本局强化。"
 	elseif matchState and matchState.active then
 		hint = "防守进行中。"
+	elseif matchStatus == "victory" then
+		hint = "草地关隘清空。"
+	elseif matchStatus == "defeat" then
+		hint = "基地被突破了，带回了一点金币。"
 	elseif fieldAlert then
 		hint = fieldAlert
 	elseif plan.notice then

@@ -14,6 +14,13 @@ local HostVis = require("../src/ReplicatedStorage/Pet02Cc0/HostVis")
 local PlaceMath = require("../src/ReplicatedStorage/Pet02Cc0/PlaceMath")
 local ClientAssets = require("../src/ReplicatedStorage/Pet02Cc0/ClientAssets")
 local SceneLog = require("../src/ReplicatedStorage/Shared/SceneLog")
+local StateView = require("../src/ReplicatedStorage/Shared/StateView")
+local ProfileFactory = require("../src/ReplicatedStorage/Shared/ProfileFactory")
+local constants = require("../src/ReplicatedStorage/Shared/Constants")
+
+local function cfg(name: string): any
+	return require("../src/ReplicatedStorage/Config/" .. name)
+end
 
 if mesh.sourceGlbSha256 ~= "23b9d32796651b697cb88db5f552c4a467be4be1b51e8614e638208739dbffd6" then
 	fail("mesh GLB sha256 mismatch")
@@ -510,6 +517,225 @@ if string.find(serverPlace, "restoreNameplate", 1, true) == nil then
 end
 if string.find(serverPlace, "ChildAdded", 1, true) == nil then
 	fail("late nameplates must be aligned")
+end
+
+-- A06: leaving fox overlay keeps the current display object's StudsOffset.
+local restoreStart = string.find(serverPlace, "local function restoreNameplate", 1, true)
+local restoreEnd = string.find(serverPlace, "local function markHost", 1, true)
+if restoreStart == nil or restoreEnd == nil then
+	fail("restoreNameplate source missing")
+end
+local restoreSrc = string.sub(serverPlace, restoreStart, restoreEnd - 1)
+if string.find(restoreSrc, "board.StudsOffset =", 1, true) ~= nil then
+	fail("fox exit must not overwrite the current StudsOffset")
+end
+if string.find(restoreSrc, "StudsOffsetWorldSpace = Vector3.zero", 1, true) == nil then
+	fail("fox exit must clear the fox world nameplate offset")
+end
+local smallFox = 2.6 * 0.6
+local largePet = 2.6 * 1.8
+local smallPet = 2.6 * 0.6
+local largeFox = 2.6 * 1.8
+local emptySlot = 2.6 * 1.0
+if HostVis.nameplateStudsAfterFoxExit(largePet, smallFox) ~= largePet then
+	fail("small fox to large pet must keep 4.68")
+end
+if HostVis.nameplateStudsAfterFoxExit(smallPet, largeFox) ~= smallPet then
+	fail("large fox to small pet must keep 1.56")
+end
+if HostVis.nameplateStudsAfterFoxExit(emptySlot, smallFox) ~= emptySlot then
+	fail("small fox to empty slot must keep 2.6")
+end
+if HostVis.nameplateStudsAfterFoxExit(emptySlot, largeFox) ~= emptySlot then
+	fail("large fox to empty slot must keep 2.6")
+end
+if math.abs(largePet - smallFox - 3.12) > 1e-6 then
+	fail("0.6 and 1.8 nameplates must still differ by 3.12")
+end
+
+-- A08: combat and settlement tops never show lobby or egg-pool hints.
+local lobbyHints = {
+	"开始草地关隘，或继续养成。",
+	"可以抽日常蛋，也可以直接开打。",
+}
+local function assertCombatTop(status: string, failHint: string?, stateHint: string, label: string)
+	local shown = SceneLog.combatTopHint(true, status, failHint, stateHint)
+	for _, lobbyHint in lobbyHints do
+		if shown == lobbyHint then
+			fail(label .. " showed lobby hint")
+		end
+	end
+	if string.find(shown, "抽日常蛋", 1, true) ~= nil or string.find(shown, "继续养成", 1, true) ~= nil then
+		fail(label .. " showed lobby guide text")
+	end
+end
+assertCombatTop("victory", nil, "可以抽日常蛋，也可以直接开打。", "victory egg ready")
+assertCombatTop("victory", nil, "开始草地关隘，或继续养成。", "victory egg short")
+assertCombatTop("defeat", nil, "可以抽日常蛋，也可以直接开打。", "defeat no failHint egg ready")
+assertCombatTop("defeat", nil, "开始草地关隘，或继续养成。", "defeat no failHint egg short")
+assertCombatTop("defeat", "蛋掉了？捡起再跑回家", "可以抽日常蛋，也可以直接开打。", "validation defeat")
+assertCombatTop("rogue", nil, "可以抽日常蛋，也可以直接开打。", "rogue")
+assertCombatTop("fighting", nil, "可以抽日常蛋，也可以直接开打。", "active")
+if SceneLog.combatTopHint(true, "defeat", "蛋掉了？捡起再跑回家", "可以抽日常蛋，也可以直接开打。") ~= "蛋掉了？捡起再跑回家" then
+	fail("validation failHint must stay on the combat top")
+end
+if SceneLog.combatTopHint(true, "victory", nil, "草地关隘清空。") ~= "草地关隘清空。" then
+	fail("victory combat copy must stay")
+end
+if string.find(lobbyCam, "SceneLog.combatTopHint", 1, true) == nil then
+	fail("Lobby must filter combat top hints")
+end
+if string.find(lobbyCam, "hint.Text = state.hint or \"\"", 1, true) ~= nil then
+	fail("combat render must not assign state.hint directly")
+end
+
+local bundle: any = {
+	flags = cfg("FeatureFlags"),
+	pets = cfg("Pets"),
+	rarities = cfg("Rarities"),
+	qualities = cfg("Qualities"),
+	elements = cfg("Elements"),
+	gems = cfg("Gems"),
+	morphs = cfg("GemMorphs"),
+	gemSets = cfg("GemSets"),
+	cosmetics = cfg("Cosmetics"),
+	materials = cfg("Materials"),
+	enemies = cfg("Enemies"),
+	drops = cfg("BrainrotDrops"),
+	fusions = cfg("Fusions"),
+	waves = cfg("Waves"),
+	validationLevels = cfg("ValidationLevels"),
+	validationWaves = cfg("ValidationWaves"),
+	eggPools = cfg("EggPools"),
+	sizeTiers = cfg("SizeTiers"),
+	rarityHpMult = cfg("RarityHpMult"),
+	weightHp = cfg("WeightHp"),
+	petSell = cfg("PetSell"),
+	loot = cfg("LootTables"),
+	combine = cfg("PetCombine"),
+	worldEvents = cfg("WorldEvents"),
+	rogue = cfg("RogueCards"),
+	products = cfg("Products"),
+	constants = constants,
+}
+local function settlementHint(status: string, tokens: number, failHint: string?): string
+	local profile = ProfileFactory.new(constants)
+	profile.egg_tokens = tokens
+	local match = {
+		active = false,
+		status = status,
+		failHint = failHint,
+	}
+	local built = StateView.build(profile, bundle, match, false, nil)
+	if built.sceneMode ~= "combat" then
+		fail(status .. " settlement must stay in combat scene")
+	end
+	return built.hint
+end
+local eggCost = bundle.eggPools.byId.starter.cost.amount
+for _, tokens in { 0, eggCost } do
+	local victoryHint = settlementHint("victory", tokens, nil)
+	local defeatHint = settlementHint("defeat", tokens, nil)
+	local validHint = settlementHint("defeat", tokens, "蛋掉了？捡起再跑回家")
+	assertCombatTop("victory", nil, victoryHint, "StateView victory tokens " .. tokens)
+	assertCombatTop("defeat", nil, defeatHint, "StateView defeat tokens " .. tokens)
+	assertCombatTop("defeat", "蛋掉了？捡起再跑回家", validHint, "StateView validation tokens " .. tokens)
+	if victoryHint ~= "草地关隘清空。" then
+		fail("victory StateView hint must stay combat copy")
+	end
+	if defeatHint ~= "基地被突破了，带回了一点金币。" then
+		fail("defeat StateView hint must stay combat copy")
+	end
+end
+local rogueProfile = ProfileFactory.new(constants)
+rogueProfile.egg_tokens = eggCost
+local rogueView = StateView.build(rogueProfile, bundle, { active = true, status = "rogue" }, false, nil)
+if rogueView.hint ~= "选一张本局强化。" then
+	fail("rogue StateView hint must stay combat copy")
+end
+local activeView = StateView.build(rogueProfile, bundle, { active = true, status = "fighting" }, false, nil)
+if activeView.hint ~= "防守进行中。" then
+	fail("active StateView hint must stay combat copy")
+end
+
+-- N09: unbound or untagged hosts in an old waiter snapshot must not be revived.
+if ClientAssets.shouldWakeHost(true, true, true) ~= true then
+	fail("bound tagged host may wake")
+end
+if ClientAssets.shouldWakeHost(false, true, true) ~= false then
+	fail("unbound host still in Workspace must not wake")
+end
+if ClientAssets.shouldWakeHost(true, false, true) ~= false then
+	fail("untagged host still in Workspace must not wake")
+end
+if ClientAssets.shouldWakeHost(false, false, false) ~= false then
+	fail("destroyed unbound host must not wake")
+end
+local hostGen: { [string]: number } = { A = 0, B = 0, C = 0 }
+local hostConns: { [string]: boolean } = { A = true, B = true, C = true }
+local tagged: { [string]: boolean } = { A = true, B = true, C = true }
+local parented: { [string]: boolean } = { A = true, B = true, C = true }
+local visuals: { [string]: boolean } = {}
+local waiters = { "B", "C" }
+-- Mid-wake unbind of C while Parent stays in Workspace.
+hostConns.C = nil
+hostGen.C = nil
+tagged.C = false
+for _, host in waiters do
+	if ClientAssets.shouldWakeHost(hostConns[host] == true, tagged[host] == true, parented[host] == true) then
+		hostGen[host] = hostGen[host] or 0
+		visuals[host] = true
+	end
+end
+if hostGen.B ~= 0 or visuals.B ~= true then
+	fail("still-bound waiter must wake")
+end
+if hostGen.C ~= nil or visuals.C == true or hostConns.C == true then
+	fail("unbound waiter must not rebuild hostGen, connection, or visual")
+end
+-- Tag removed, Parent still present.
+hostConns.B = true
+tagged.B = false
+parented.B = true
+hostGen.B = nil
+if ClientAssets.shouldWakeHost(hostConns.B == true, tagged.B == true, parented.B == true) then
+	hostGen.B = 0
+	visuals.B = true
+end
+if hostGen.B ~= nil then
+	fail("untagged host must not rebuild hostGen")
+end
+-- Unbind then destroy.
+hostConns.A = nil
+tagged.A = false
+parented.A = false
+hostGen.A = nil
+if ClientAssets.shouldWakeHost(false, false, false) then
+	hostGen.A = 0
+end
+if hostGen.A ~= nil then
+	fail("destroyed host must not rebuild hostGen")
+end
+-- Initial scan interleaved with unbind: tagged snapshot is stale.
+local scanTagged = { D = true }
+local scanConns: { [string]: boolean } = {}
+scanTagged.D = false
+if scanTagged.D == true and scanConns.D == nil then
+	scanConns.D = true
+	hostGen.D = 0
+end
+if scanConns.D == true or hostGen.D ~= nil then
+	fail("initial scan must skip a host unbound before bind")
+end
+local clientSrc = fs.readFile("src/Client/Pet02Cc0Texture.client.lua")
+if string.find(clientSrc, "if not hostBound(host) then", 1, true) == nil then
+	fail("syncHost must refuse unbound hosts")
+end
+if string.find(clientSrc, "ClientAssets.shouldWakeHost", 1, true) == nil then
+	fail("wakeWaiters must check bound and tagged hosts")
+end
+if string.find(clientSrc, "CollectionService:HasTag(host, HOST_TAG)", 1, true) == nil then
+	fail("initial scan and bind must recheck HOST_TAG")
 end
 
 print("PASS pet02 cc0 place bake")

@@ -62,16 +62,9 @@ local function restoreNameplate(host: any)
 	end
 	local board = findBoard(host)
 	if board ~= nil then
-		board.StudsOffset = Vector3.new(
-			host:GetAttribute("Pet02Cc0StudsX") or 0,
-			host:GetAttribute("Pet02Cc0StudsY") or 0,
-			host:GetAttribute("Pet02Cc0StudsZ") or 0
-		)
-		board.StudsOffsetWorldSpace = Vector3.new(
-			host:GetAttribute("Pet02Cc0WorldX") or 0,
-			host:GetAttribute("Pet02Cc0WorldY") or 0,
-			host:GetAttribute("Pet02Cc0WorldZ") or 0
-		)
+		-- DisplayBaseService already wrote the current pet or empty-slot StudsOffset.
+		-- Do not put the saved fox-scale StudsOffset back over that value.
+		board.StudsOffsetWorldSpace = Vector3.zero
 	end
 	host:SetAttribute("Pet02Cc0NameSaved", false)
 end

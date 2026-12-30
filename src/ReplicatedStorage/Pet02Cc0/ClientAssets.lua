@@ -65,6 +65,11 @@ function ClientAssets.takeColorWaiters(state: any): { any }
 	return list
 end
 
+-- Wake or resync only a host that is still bound and still tagged.
+function ClientAssets.shouldWakeHost(bound: boolean, tagged: boolean, parented: boolean): boolean
+	return bound == true and tagged == true and parented == true
+end
+
 function ClientAssets.dropWaiter(state: any, waiter: any)
 	state.meshWaiters[waiter] = nil
 	state.colorWaiters[waiter] = nil

@@ -54,9 +54,19 @@ end
 
 local syncHost: (any) -> ()
 
+local function hostBound(host: any): boolean
+	return host ~= nil
+		and hostConns[host] ~= nil
+		and host.Parent ~= nil
+		and CollectionService:HasTag(host, HOST_TAG)
+end
+
 local function wakeWaiters(waiters: { any })
 	for _, host in waiters do
-		if host ~= nil and host.Parent ~= nil then
+		local bound = host ~= nil and hostConns[host] ~= nil
+		local tagged = host ~= nil and CollectionService:HasTag(host, HOST_TAG)
+		local parented = host ~= nil and host.Parent ~= nil
+		if ClientAssets.shouldWakeHost(bound, tagged, parented) then
 			syncHost(host)
 		end
 	end
@@ -298,6 +308,9 @@ local function destroyVisual(host: any)
 end
 
 syncHost = function(host: any)
+	if not hostBound(host) then
+		return
+	end
 	if host:GetAttribute("Pet02Cc0Active") ~= true or host.Parent == nil then
 		destroyVisual(host)
 		return
@@ -374,6 +387,9 @@ local function bindHost(host: any)
 	if not host:IsA("BasePart") then
 		return
 	end
+	if not CollectionService:HasTag(host, HOST_TAG) then
+		return
+	end
 	if hostConns[host] ~= nil then
 		syncHost(host)
 		return
@@ -432,5 +448,7 @@ CollectionService:GetInstanceAddedSignal(HOST_TAG):Connect(bindHost)
 CollectionService:GetInstanceRemovedSignal(HOST_TAG):Connect(unbindHost)
 
 for _, host in CollectionService:GetTagged(HOST_TAG) do
-	bindHost(host)
+	if CollectionService:HasTag(host, HOST_TAG) and (hostConns[host] == nil or hostBound(host)) then
+		bindHost(host)
+	end
 end

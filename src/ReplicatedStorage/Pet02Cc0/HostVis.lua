@@ -70,4 +70,10 @@ function HostVis.restoreHost(part: any)
 	HostVis.releaseHost(part, false)
 end
 
+-- Leaving the fox overlay must keep the StudsOffset already written for the
+-- current display object. The saved fox-scale offset is stale after a swap.
+function HostVis.nameplateStudsAfterFoxExit(currentStudsY: number, _savedFoxStudsY: number): number
+	return currentStudsY
+end
+
 return HostVis

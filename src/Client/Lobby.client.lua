@@ -1410,7 +1410,13 @@ render = function()
 	if inCombat() then
 		-- LOOK-F11: lobby egg-pool clientHint must not cover combat tips.
 		clientHint = nil
-		hint.Text = state.hint or ""
+		local m = state.match
+		hint.Text = SceneLog.combatTopHint(
+			true,
+			if m then m.status else nil,
+			if m then m.failHint else nil,
+			state.hint
+		)
 	else
 		hint.Text = if clientHint ~= nil then clientHint else (state.hint or "")
 	end

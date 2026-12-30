@@ -47,6 +47,31 @@ function SceneLog.isLobbyOnlyLine(line: any): boolean
 	return type(line) == "string" and not SceneLog.isCombatLine(line)
 end
 
+local COMBAT_TOP_HINT = {
+	["选一张本局强化。"] = true,
+	["防守进行中。"] = true,
+	["草地关隘清空。"] = true,
+	["基地被突破了，带回了一点金币。"] = true,
+	["战斗中断了。"] = true,
+}
+
+-- Combat and settlement tops may show only combat copy or a dedicated failHint.
+function SceneLog.combatTopHint(inCombat: boolean, status: any, failHint: any, stateHint: any): string
+	if inCombat ~= true then
+		if type(stateHint) == "string" then
+			return stateHint
+		end
+		return ""
+	end
+	if status == "defeat" and type(failHint) == "string" and failHint ~= "" then
+		return failHint
+	end
+	if type(stateHint) == "string" and COMBAT_TOP_HINT[stateHint] == true then
+		return stateHint
+	end
+	return ""
+end
+
 function SceneLog.visibleLines(log: { any }?, sceneMode: string?, combatLog: { any }?): { string }
 	local shown: { string } = {}
 	if sceneMode == "combat" then
