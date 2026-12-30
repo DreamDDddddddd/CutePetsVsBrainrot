@@ -677,6 +677,7 @@ local function run(player: Player, profile: any, session: any, deps: any)
 			origin + Vector3.new(x, cy, PET_Z),
 			colorFor(instance.element_mutation)
 		)
+		body:SetAttribute("PetScale", scale)
 		label(body, template.display_name, tiers.nameplateStuds(scale))
 		attackers[index] = {
 			instance = instance,

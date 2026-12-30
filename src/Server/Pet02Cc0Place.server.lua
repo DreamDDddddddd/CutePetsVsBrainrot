@@ -5,7 +5,6 @@
 
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local DisplayBaseService = require(script.Parent.DisplayBaseService)
@@ -17,34 +16,44 @@ local HOST_TAG = "Pet02Cc0Host"
 local STATUE_NAME = "Statue_pet_02"
 local activeHosts: { [any]: boolean } = {}
 
-local function alignNameplate(host: any, scale: number)
+local function hostScale(host: any, kind: string): number
+	local stored = host:GetAttribute("PetScale")
+	if type(stored) == "number" and stored > 0 then
+		return stored
+	end
+	return PlaceMath.scaleFromHost(kind, host.Size.Y)
+end
+
+local function alignNameplate(host: any, scale: number, groundY: number)
 	local board = host:FindFirstChild("SlotLabel")
 	if board == nil then
 		board = host:FindFirstChildOfClass("BillboardGui")
 	end
 	if board and board:IsA("BillboardGui") then
-		board.StudsOffset = Vector3.new(0, PlaceMath.nameplateOffset(host.Position.Y, scale, PlaceMath.groundY()), 0)
+		local offset = PlaceMath.nameplateOffset(host.Position.Y, scale, groundY)
+		board.StudsOffset = Vector3.zero
+		board.StudsOffsetWorldSpace = Vector3.new(0, offset, 0)
 	end
 end
 
-local function markHost(host: any, scale: number, yaw: number)
+local function markHost(host: any, scale: number, yaw: number, groundY: number)
 	HostVis.hideHost(host)
 	host:SetAttribute("Pet02Cc0Active", true)
 	host:SetAttribute("Pet02Cc0Scale", scale)
 	host:SetAttribute("Pet02Cc0Yaw", yaw)
-	host:SetAttribute("Pet02Cc0GroundY", PlaceMath.groundY())
+	host:SetAttribute("Pet02Cc0GroundY", groundY)
 	CollectionService:AddTag(host, HOST_TAG)
-	alignNameplate(host, scale)
+	alignNameplate(host, scale, groundY)
 	activeHosts[host] = true
 end
 
-local function clearHost(host: any, restore: boolean)
-	if host ~= nil then
-		host:SetAttribute("Pet02Cc0Active", false)
+local function clearHost(host: any, inCombat: boolean)
+	if host ~= nil and host.Parent ~= nil then
 		CollectionService:RemoveTag(host, HOST_TAG)
-		if restore then
-			HostVis.restoreHost(host)
-		end
+		HostVis.releaseHost(host, inCombat)
+	elseif host ~= nil then
+		host:SetAttribute("Pet02Cc0Active", false)
+		host:SetAttribute("Pet02Cc0HostHidden", false)
 	end
 	activeHosts[host] = nil
 end
@@ -63,11 +72,16 @@ local function syncAll()
 		if statue and statue:IsA("BasePart") then
 			if inCombat then
 				if activeHosts[statue] then
-					clearHost(statue, false)
+					clearHost(statue, true)
 				end
 				HostVis.hideHost(statue)
 			else
-				markHost(statue, 1, PlaceMath.lobbyYaw())
+				markHost(
+					statue,
+					1,
+					PlaceMath.lobbyYaw(),
+					PlaceMath.supportY(statue.Position.X, statue.Position.Z, false)
+				)
 				seen[statue] = true
 			end
 		end
@@ -76,11 +90,16 @@ local function syncAll()
 			local pad = lobby:FindFirstChild("Display_" .. slotId)
 			if pad and pad:IsA("BasePart") then
 				if HostVis.shouldShowDisplayFox(pad, inCombat) then
-					local scale = PlaceMath.scaleFromHost("display", pad.Size.Y)
-					markHost(pad, scale, PlaceMath.lobbyYaw())
+					local scale = hostScale(pad, "display")
+					markHost(
+						pad,
+						scale,
+						PlaceMath.lobbyYaw(),
+						PlaceMath.supportY(pad.Position.X, pad.Position.Z, false)
+					)
 					seen[pad] = true
-				elseif activeHosts[pad] then
-					clearHost(pad, not inCombat)
+				elseif activeHosts[pad] or pad:GetAttribute("Pet02Cc0HostHidden") == true then
+					clearHost(pad, inCombat)
 				end
 			end
 		end
@@ -95,8 +114,13 @@ local function syncAll()
 			if child:IsA("Folder") and string.sub(child.Name, 1, 6) == "Match_" then
 				for _, body in child:GetChildren() do
 					if body:IsA("BasePart") and body.Name == "pet_02" then
-						local scale = PlaceMath.scaleFromHost("battle", body.Size.Y)
-						markHost(body, scale, PlaceMath.combatYaw())
+						local scale = hostScale(body, "battle")
+						markHost(
+							body,
+							scale,
+							PlaceMath.combatYaw(),
+							PlaceMath.supportY(body.Position.X, body.Position.Z, true)
+						)
 						seen[body] = true
 					end
 				end
@@ -106,23 +130,21 @@ local function syncAll()
 
 	for host, _ in activeHosts do
 		if seen[host] ~= true then
-			-- Combat dressing stays hidden by DisplayBaseService. Lobby restore only after the overlay ends.
-			clearHost(host, host.Parent ~= nil and not inCombat)
+			clearHost(host, inCombat)
 		end
 	end
 end
 
-DisplayBaseService.setDressHook(syncAll)
-syncAll()
-
-local acc = 0
-RunService.Heartbeat:Connect(function(dt)
-	acc += dt
-	if acc < 0.2 then
-		return
+local function onDescendant(inst: Instance)
+	if inst:IsA("BasePart") and inst.Name == "pet_02" then
+		-- Hide the combat cube in the same frame it appears, before the next poll.
+		HostVis.hideHost(inst)
+		syncAll()
 	end
-	acc = 0
-	syncAll()
-end)
+end
+
+DisplayBaseService.setDressHook(syncAll)
+Workspace.DescendantAdded:Connect(onDescendant)
+syncAll()
 
 print("[Pet02Cc0] host markers ready; client rebuilds the spark fox mesh after Play")

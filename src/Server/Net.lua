@@ -210,7 +210,7 @@ function Net.attach(deps: any)
 			end,
 			push = push,
 			log = function(line: string)
-				ProfileFactory.pushLog(profile, line)
+				ProfileFactory.pushCombatLog(profile, line)
 			end,
 			analytics = deps.analytics,
 			dropRoll = DropService.roll,
@@ -276,12 +276,13 @@ function Net.attach(deps: any)
 		local levelId = if type(payload) == "table" then textId(payload.level_id or payload.levelId) else nil
 		local depsForMatch = matchDeps(profile)
 		depsForMatch.levelId = levelId
+		ProfileFactory.beginCombatLog(profile)
 		local ok, reason = WaveRunner.start(player, profile, depsForMatch)
 		if not ok then
 			fail(profile, reason)
 		else
 			local resolved = if type(levelId) == "string" and levelId ~= "" then levelId else "map_01"
-			ProfileFactory.pushLog(
+			ProfileFactory.pushCombatLog(
 				profile,
 				if resolved == "map_01" then "草地关隘开始。" else ("验证关开始：" .. resolved)
 			)

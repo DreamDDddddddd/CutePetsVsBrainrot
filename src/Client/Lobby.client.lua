@@ -680,6 +680,7 @@ local moreBody = makeDrawer("more", "更多")
 
 -- Main CTA: always above drawers, hidden only in Combat.
 local startButton = button(root, "开始防守", 1, GOLD, function()
+	clientHint = nil
 	fire("StartMatch", {})
 end)
 startButton.AnchorPoint = Vector2.new(1, 1)
@@ -1215,8 +1216,8 @@ local function applyCamera()
 		-- Sit behind the base (Z=48) so the default view shows the defend target,
 		-- the pet line (Z=18), and the lane where enemies walk in from -Z.
 		camera.CFrame = CFrame.lookAt(
-			Vector3.new(focus[1], focus[2] + 18, focus[3] + 56),
-			Vector3.new(focus[1], focus[2] + 3, focus[3] + 14)
+			Vector3.new(focus[1], focus[2] + 18, focus[3] + 60),
+			Vector3.new(focus[1], focus[2] + 3, focus[3] + 32)
 		)
 	elseif camera.CameraType == Enum.CameraType.Scriptable then
 		camera.CameraType = Enum.CameraType.Custom
@@ -1401,7 +1402,13 @@ render = function()
 		HudSafe.formatTopCurrency(state.coins, state.eggTokens, state.pity.pulls, state.pity.ceiling, vip)
 	refreshEggOdds()
 	refreshPetCodex()
-	hint.Text = if clientHint ~= nil then clientHint else (state.hint or "")
+	if inCombat() then
+		-- LOOK-F11: lobby egg-pool clientHint must not cover combat tips.
+		clientHint = nil
+		hint.Text = state.hint or ""
+	else
+		hint.Text = if clientHint ~= nil then clientHint else (state.hint or "")
+	end
 	do
 		local m = state.match
 		if clientHint == nil and m and m.status == "defeat" and type(m.failHint) == "string" and m.failHint ~= "" then
@@ -1694,7 +1701,7 @@ render = function()
 	end
 
 	local sceneMode = if state.sceneMode == "combat" or inCombat() then "combat" else "display"
-	local lines = SceneLog.visibleLines(state.log, sceneMode)
+	local lines = SceneLog.visibleLines(state.log, sceneMode, state.combatLog)
 	logLabel.Text = table.concat(lines, "\n")
 
 	clear(modalList)

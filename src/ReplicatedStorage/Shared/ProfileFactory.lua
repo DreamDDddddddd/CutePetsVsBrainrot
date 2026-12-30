@@ -171,6 +171,21 @@ function ProfileFactory.pushLog(profile: any, line: string)
 	end
 end
 
+function ProfileFactory.beginCombatLog(profile: any)
+	profile.combatLog = {}
+end
+
+function ProfileFactory.pushCombatLog(profile: any, line: string)
+	ProfileFactory.pushLog(profile, line)
+	if type(profile.combatLog) ~= "table" then
+		profile.combatLog = {}
+	end
+	table.insert(profile.combatLog, line)
+	while #profile.combatLog > 12 do
+		table.remove(profile.combatLog, 1)
+	end
+end
+
 -- Session-only hatch receipts (not saved). Each handled HatchEgg (success,
 -- business fail, or rate-limit fail) gets a unique seq (result order) and,
 -- when the client sent a valid one, a requestId (client-cycle correlation).

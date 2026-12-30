@@ -1,26 +1,42 @@
 --!strict
 -- Keep lobby tutorial / egg-pool lines out of the combat info strip.
 -- Stored profile.log stays a string array so save and hatch tests keep working.
+-- Combat view uses the current-match combatLog, not a keyword scan of the whole log.
 
 local SceneLog = {}
 
-local COMBAT_MARKERS = {
+-- Exact combat writers from WaveRunner / Net. Prefix match only where the suffix varies.
+local COMBAT_EXACT = {
+	["草地关隘开始。"] = true,
+	["草地关隘清空。"] = true,
+	["基地被突破了，带回了一点金币。"] = true,
+	["战斗中断了。"] = true,
+	["没有可上场的宠物"] = true,
+	["近战位只有2个"] = true,
+	["Boss 来袭！"] = true,
+	["精英出现"] = true,
+	["重踏 未命中"] = true,
+}
+
+local COMBAT_PREFIX = {
 	"第 ",
-	"本局强化",
-	"Boss",
-	"精英",
-	"草地关隘清空",
-	"基地被突破",
-	"战斗中断",
-	"没有可上场",
+	"本局强化：",
+	"Boss击杀：",
+	"Boss 技能：",
+	"验证关开始：",
+	"近战位只有2个，已替换为",
+	"重踏 命中：",
 }
 
 function SceneLog.isCombatLine(line: any): boolean
 	if type(line) ~= "string" then
 		return false
 	end
-	for _, marker in COMBAT_MARKERS do
-		if string.find(line, marker, 1, true) ~= nil then
+	if COMBAT_EXACT[line] == true then
+		return true
+	end
+	for _, prefix in COMBAT_PREFIX do
+		if string.sub(line, 1, #prefix) == prefix then
 			return true
 		end
 	end
@@ -31,17 +47,26 @@ function SceneLog.isLobbyOnlyLine(line: any): boolean
 	return type(line) == "string" and not SceneLog.isCombatLine(line)
 end
 
-function SceneLog.visibleLines(log: { any }?, sceneMode: string?): { string }
+function SceneLog.visibleLines(log: { any }?, sceneMode: string?, combatLog: { any }?): { string }
 	local shown: { string } = {}
+	if sceneMode == "combat" then
+		local source = if type(combatLog) == "table" then combatLog else log
+		if type(source) ~= "table" then
+			return shown
+		end
+		for _, line in source do
+			if type(line) == "string" and SceneLog.isCombatLine(line) then
+				table.insert(shown, line)
+			end
+		end
+		return shown
+	end
 	if type(log) ~= "table" then
 		return shown
 	end
-	local combat = sceneMode == "combat"
 	for _, line in log do
 		if type(line) == "string" then
-			if (not combat) or SceneLog.isCombatLine(line) then
-				table.insert(shown, line)
-			end
+			table.insert(shown, line)
 		end
 	end
 	return shown

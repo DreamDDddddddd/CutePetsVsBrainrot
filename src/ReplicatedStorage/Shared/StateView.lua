@@ -330,6 +330,7 @@ function StateView.build(profile: any, bundle: any, matchState: any, studio: boo
 		fieldable = fieldable,
 		combineReady = combineReady,
 		log = copyArray(profile.log),
+		combatLog = copyArray(profile.combatLog),
 		hatchReceipts = copyArray(profile.hatchReceipts),
 		pets = pets,
 		materials = materials,

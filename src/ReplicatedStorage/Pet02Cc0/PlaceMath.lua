@@ -4,6 +4,11 @@
 local PlaceMath = {}
 
 PlaceMath.GROUND_Y = 0.5 -- Lobby.Floor and combat Lane tops
+PlaceMath.SPAWN_TOP_Y = 1.5 -- Lobby.Spawn top: Position Y=1, Size Y=1
+PlaceMath.SPAWN_MIN_X = -4
+PlaceMath.SPAWN_MAX_X = 4
+PlaceMath.SPAWN_MIN_Z = 14
+PlaceMath.SPAWN_MAX_Z = 22
 PlaceMath.MESH_HEIGHT = 3.6
 PlaceMath.PET_Z = 18
 PlaceMath.BASE_LINE_Z = 46
@@ -13,11 +18,28 @@ PlaceMath.LANE_Z = 0
 PlaceMath.COMBAT_YAW = 90
 PlaceMath.LOBBY_YAW = -90
 PlaceMath.CAMERA_Y = 18
-PlaceMath.CAMERA_Z = 56
+PlaceMath.CAMERA_Z = 60
 PlaceMath.LOOK_Y = 3
-PlaceMath.LOOK_Z = 14
+PlaceMath.LOOK_Z = 32
+PlaceMath.FOV_Y = 70
+PlaceMath.ASPECT = 16 / 9
+PlaceMath.FRUSTUM_MARGIN = 0.9
 
 function PlaceMath.groundY(): number
+	return PlaceMath.GROUND_Y
+end
+
+-- Combat inner slots stand on the Spawn pad (top 1.5). Everything else uses Floor/Lane 0.5.
+function PlaceMath.supportY(x: number, z: number, inCombat: boolean): number
+	if
+		inCombat
+		and x >= PlaceMath.SPAWN_MIN_X
+		and x <= PlaceMath.SPAWN_MAX_X
+		and z >= PlaceMath.SPAWN_MIN_Z
+		and z <= PlaceMath.SPAWN_MAX_Z
+	then
+		return PlaceMath.SPAWN_TOP_Y
+	end
 	return PlaceMath.GROUND_Y
 end
 
@@ -71,6 +93,48 @@ function PlaceMath.cameraPose(
 		focusZ + PlaceMath.LOOK_Z
 end
 
+local function norm(x: number, y: number, z: number): (number, number, number)
+	local len = math.sqrt(x * x + y * y + z * z)
+	if len < 1e-8 then
+		return 0, 0, -1
+	end
+	return x / len, y / len, z / len
+end
+
+-- Perspective frustum test. Vertical FOV 70°, aspect 16:9. ndc in [-margin, margin].
+function PlaceMath.inFrustum(
+	camX: number,
+	camY: number,
+	camZ: number,
+	lookX: number,
+	lookY: number,
+	lookZ: number,
+	px: number,
+	py: number,
+	pz: number,
+	margin: number?
+): boolean
+	local fx, fy, fz = norm(lookX - camX, lookY - camY, lookZ - camZ)
+	-- right = forward × worldUp
+	local rx, ry, rz = fy * 0 - fz * 1, fz * 0 - fx * 0, fx * 1 - fy * 0
+	rx, ry, rz = norm(rx, ry, rz)
+	-- up = right × forward
+	local ux = ry * fz - rz * fy
+	local uy = rz * fx - rx * fz
+	local uz = rx * fy - ry * fx
+	local dx, dy, dz = px - camX, py - camY, pz - camZ
+	local depth = dx * fx + dy * fy + dz * fz
+	if depth <= 0.05 then
+		return false
+	end
+	local halfV = math.rad(PlaceMath.FOV_Y * 0.5)
+	local halfH = math.atan(math.tan(halfV) * PlaceMath.ASPECT)
+	local ndcX = ((dx * rx + dy * ry + dz * rz) / depth) / math.tan(halfH)
+	local ndcY = ((dx * ux + dy * uy + dz * uz) / depth) / math.tan(halfV)
+	local limit = margin or PlaceMath.FRUSTUM_MARGIN
+	return math.abs(ndcX) <= limit and math.abs(ndcY) <= limit
+end
+
 function PlaceMath.inFrontOfCamera(
 	camX: number,
 	camY: number,
@@ -82,9 +146,7 @@ function PlaceMath.inFrontOfCamera(
 	py: number,
 	pz: number
 ): boolean
-	local fx, fy, fz = lookX - camX, lookY - camY, lookZ - camZ
-	local dx, dy, dz = px - camX, py - camY, pz - camZ
-	return fx * dx + fy * dy + fz * dz > 0
+	return PlaceMath.inFrustum(camX, camY, camZ, lookX, lookY, lookZ, px, py, pz, 1)
 end
 
 return PlaceMath

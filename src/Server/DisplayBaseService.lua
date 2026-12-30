@@ -319,6 +319,7 @@ function DisplayBaseService.sync(profile: any, bundle: any)
 			part:SetAttribute("PetId", pet.pet_id)
 			local template = bundle.pets.byId[pet.pet_id]
 			local scale = tiers.scaleOf(pet.size_tier, "display")
+			part:SetAttribute("PetScale", scale)
 			local sx, sy, sz = tiers.displaySize(scale)
 			local target = Vector3.new(sx, sy, sz)
 			part.Size = target

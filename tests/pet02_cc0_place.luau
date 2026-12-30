@@ -179,6 +179,12 @@ if
 then
 	fail("client must rebuild the fox mesh")
 end
+if
+	string.find(clientVisual, "CreateEditableMesh", 1, true) == nil
+	and string.find(clientVisual, "BuildMesh", 1, true) == nil
+then
+	fail("client must rebuild the fox mesh")
+end
 if string.find(clientVisual, "AlbedoRle", 1, true) == nil then
 	fail("client must rebuild the albedo")
 end
@@ -186,21 +192,31 @@ if string.find(serverPlace, "Pet02Cc0Host", 1, true) == nil then
 	fail("server must tag fox hosts for the client")
 end
 
--- A02: statue / display / battle feet sit on the floor/lane top, not the cube bottom.
+-- A02: floor/lane top is 0.5; combat inner slots stand on Spawn top 1.5.
 if PlaceMath.groundY() ~= 0.5 then
 	fail("ground top must be 0.5")
 end
-local displayBottom = 2.4 - 3.2 * 0.5
-local battleBottom = 2.4 - 3.5 * 0.5
-if displayBottom <= PlaceMath.groundY() or battleBottom <= PlaceMath.groundY() then
-	fail("fixture host bottoms should sit above the floor")
+if PlaceMath.supportY(-20, -12, false) ~= 0.5 then
+	fail("statue must stand on floor top 0.5")
+end
+if PlaceMath.supportY(0, -22, false) ~= 0.5 then
+	fail("display slot must stand on floor top 0.5")
+end
+if PlaceMath.supportY(3.5, 18, true) ~= 1.5 or PlaceMath.supportY(-3.5, 18, true) ~= 1.5 then
+	fail("inner combat slots must stand on Spawn top 1.5")
+end
+if PlaceMath.supportY(10.5, 18, true) ~= 0.5 then
+	fail("outer combat slots must stand on lane top 0.5")
 end
 for _, scale in { 0.6, 1.0, 1.8 } do
-	local center = PlaceMath.centerY(PlaceMath.groundY(), scale)
-	local feet = center - PlaceMath.foxHeight(scale) * 0.5
-	if math.abs(feet - 0.5) > 1e-6 then
-		fail("scaled fox feet must stay on ground, scale=" .. tostring(scale))
+	local floorFeet = PlaceMath.centerY(0.5, scale) - PlaceMath.foxHeight(scale) * 0.5
+	local spawnFeet = PlaceMath.centerY(1.5, scale) - PlaceMath.foxHeight(scale) * 0.5
+	if math.abs(floorFeet - 0.5) > 1e-6 or math.abs(spawnFeet - 1.5) > 1e-6 then
+		fail("scaled fox feet must match support surface, scale=" .. tostring(scale))
 	end
+end
+if string.find(serverPlace, "PlaceMath.supportY", 1, true) == nil then
+	fail("server must place foxes on the actual support surface")
 end
 
 -- A03: combat fox faces -Z; lobby fox faces +Z.
@@ -229,6 +245,22 @@ end
 local displaySrc = fs.readFile("src/Server/DisplayBaseService.lua")
 if string.find(displaySrc, "Pet02Cc0HostHidden", 1, true) == nil then
 	fail("DisplayBaseService restore must respect fox host hide")
+end
+local combatPad = fakePart(0, "pet_02")
+HostVis.hideHost(combatPad)
+HostVis.releaseHost(combatPad, true)
+if combatPad:GetAttribute("Pet02Cc0HostHidden") == true then
+	fail("ending overlay during combat must clear Pet02Cc0HostHidden")
+end
+if combatPad.Transparency ~= 1 then
+	fail("combat dressing stays hidden after overlay release")
+end
+HostVis.releaseHost(combatPad, false)
+if combatPad.Transparency ~= 0 then
+	fail("leaving combat must restore the display cube")
+end
+if string.find(serverPlace, "DescendantAdded", 1, true) == nil then
+	fail("combat pet_02 hosts must hide as soon as they appear")
 end
 
 -- A05: in-flight lock, cache only after success, limited retry.
@@ -264,9 +296,37 @@ ClientAssets.failPaint(assets, "fox", "nope")
 if ClientAssets.beginPaint(assets, "fox") ~= "start" then
 	fail("paint should allow the last retry")
 end
-ClientAssets.failPaint(assets, "fox", "nope")
-if ClientAssets.beginPaint(assets, "fox") ~= "exhausted" then
+ClientAssets.failPaint(assets, "fox", "nope", 0)
+if ClientAssets.beginPaint(assets, "fox", 0) ~= "exhausted" then
 	fail("paint retries must be bounded")
+end
+if ClientAssets.beginPaint(assets, "fox", ClientAssets.COOLDOWN + 0.1) ~= "start" then
+	fail("paint must recover after cooldown")
+end
+local visualA = { id = "a" }
+local visualB = { id = "b" }
+ClientAssets.beginPaint(assets, visualA, 0)
+ClientAssets.commitPaint(assets, visualA)
+if ClientAssets.beginPaint(assets, visualB, 0) ~= "start" then
+	fail("a new visual instance must not inherit another instance paint success")
+end
+ClientAssets.releasePaint(assets, visualA)
+ClientAssets.releasePaint(assets, visualB)
+ClientAssets.releasePaint(assets, "fox")
+if ClientAssets.paintCount(assets) ~= 0 then
+	fail("released paint records must not accumulate")
+end
+if string.find(clientVisual, "GetFullName", 1, true) ~= nil then
+	fail("paint state must not key off host GetFullName")
+end
+if string.find(clientVisual, "hostAlive", 1, true) == nil then
+	fail("async completion must recheck host validity")
+end
+if string.find(clientVisual, "visual.Transparency = 1", 1, true) == nil then
+	fail("unready visuals must stay hidden")
+end
+if string.find(clientVisual, "RenderStepped", 1, true) ~= nil then
+	fail("client must not full-sync every render frame")
 end
 
 -- A06: fox height follows host SizeTiers scale; nameplate sits above the scaled fox.
@@ -284,42 +344,92 @@ if plate <= 3.6 * 0.5 then
 	fail("nameplate must sit above the fox")
 end
 
--- A07: default combat camera sees base, pets, and the lane.
+-- A06 continued: server stores intended PetScale instead of sampling pop animation size.
+if string.find(serverPlace, "PetScale", 1, true) == nil then
+	fail("server must keep intended pet scale across size pops")
+end
+if string.find(clientVisual, "SizeSilhouette", 1, true) == nil then
+	fail("small-body highlight must retarget to the visual fox")
+end
+
+-- A07: default combat camera frustum contains base, line, pets, and lane.
 local camX, camY, camZ, lookX, lookY, lookZ = PlaceMath.cameraPose(0, 0, 0)
 if camZ <= PlaceMath.BASE_Z then
 	fail("camera must sit behind the base")
 end
-if not PlaceMath.inFrontOfCamera(camX, camY, camZ, lookX, lookY, lookZ, 0, 3, PlaceMath.BASE_Z) then
-	fail("base must be in front of the camera")
+local mustSee = {
+	{ 0, 3, 48 },
+	{ 0, 6, 48 },
+	{ 0, 6, 50 },
+	{ -6, 3, 48 },
+	{ 6, 3, 48 },
+	{ 0, 0.5, 46 },
+	{ 0, 2.3, 18 },
+	{ 3.5, 3.3, 18 },
+	{ 0, 0.5, 0 },
+	{ 0, 1.3, -28 },
+}
+for _, point in mustSee do
+	if not PlaceMath.inFrustum(camX, camY, camZ, lookX, lookY, lookZ, point[1], point[2], point[3]) then
+		fail("camera frustum missed " .. point[1] .. "," .. point[2] .. "," .. point[3])
+	end
 end
-if not PlaceMath.inFrontOfCamera(camX, camY, camZ, lookX, lookY, lookZ, 0, 2.4, PlaceMath.PET_Z) then
-	fail("pets must be in front of the camera")
-end
-if not PlaceMath.inFrontOfCamera(camX, camY, camZ, lookX, lookY, lookZ, 0, 1, PlaceMath.LANE_Z) then
-	fail("lane must be in front of the camera")
+-- Old pose put the base in front but outside the 70 degree vertical frustum.
+if PlaceMath.inFrustum(0, 18, 56, 0, 3, 14, 0, 3, 48) then
+	fail("legacy camera must still fail the base frustum check")
 end
 local lobbyCam = fs.readFile("src/Client/Lobby.client.lua")
-if string.find(lobbyCam, "focus[3] + 56", 1, true) == nil then
-	fail("Lobby camera Z must sit behind the base")
+if string.find(lobbyCam, "focus[3] + 60", 1, true) == nil then
+	fail("Lobby camera Z must use the frustum-checked pose")
 end
 
--- A08: combat log hides lobby tutorial and egg-pool lines.
+-- A08 / N04: combat log keeps real combat lines, drops lobby lines, and uses this match only.
 local mixed = {
 	"棉花羊已入队。可以抽蛋、推草地关隘、再合成。",
 	"蛋币不够",
+	"草地关隘开始。",
 	"第 1 / 10 波",
+	"近战位只有2个，已替换为火花狐",
+	"重踏 命中：棉花羊",
+	"重踏 未命中",
+	"验证关开始：h_01",
 	"草地关隘清空。",
 }
-local combatLines = SceneLog.visibleLines(mixed, "combat")
-if #combatLines ~= 2 or combatLines[1] ~= "第 1 / 10 波" then
-	fail("combat log must drop lobby tutorial and egg hints")
+local thisMatch = {
+	"草地关隘开始。",
+	"第 1 / 10 波",
+	"重踏 未命中",
+}
+local combatLines = SceneLog.visibleLines(mixed, "combat", thisMatch)
+if #combatLines ~= 3 or combatLines[1] ~= "草地关隘开始。" then
+	fail("combat view must show only this match combat lines")
+end
+for _, line in mixed do
+	if
+		SceneLog.isLobbyOnlyLine(line) == false
+		and line ~= "棉花羊已入队。可以抽蛋、推草地关隘、再合成。"
+		and line ~= "蛋币不够"
+	then
+		if not SceneLog.isCombatLine(line) then
+			fail("real combat line was filtered: " .. line)
+		end
+	end
+end
+if SceneLog.isCombatLine("棉花羊已入队。可以抽蛋、推草地关隘、再合成。") then
+	fail("lobby tutorial must not count as combat")
 end
 local lobbyLines = SceneLog.visibleLines(mixed, "display")
-if #lobbyLines ~= 4 then
+if #lobbyLines ~= #mixed then
 	fail("lobby log should keep lobby lines")
 end
-if string.find(lobbyCam, "SceneLog.visibleLines", 1, true) == nil then
-	fail("client must filter combat log by scene")
+if string.find(lobbyCam, "state.combatLog", 1, true) == nil then
+	fail("client must render the current match combat log")
+end
+if string.find(lobbyCam, "clientHint = nil", 1, true) == nil then
+	fail("combat must clear lobby clientHint")
+end
+if string.find(lobbyCam, "LOOK-F11", 1, true) == nil then
+	fail("combat must isolate the top egg-pool hint")
 end
 
 print("PASS pet02 cc0 place bake")
