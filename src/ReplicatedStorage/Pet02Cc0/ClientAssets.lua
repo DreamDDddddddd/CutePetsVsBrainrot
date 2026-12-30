@@ -20,7 +20,54 @@ function ClientAssets.new(): any
 		meshTries = 0,
 		meshCoolUntil = 0,
 		paints = {},
+		meshWaiters = {},
+		colorWaiters = {},
+		liveVisuals = {},
 	}
+end
+
+function ClientAssets.markLive(state: any, visual: any)
+	state.liveVisuals[visual] = true
+end
+
+function ClientAssets.isLive(state: any, visual: any): boolean
+	return state.liveVisuals[visual] == true
+end
+
+function ClientAssets.dropLive(state: any, visual: any)
+	state.liveVisuals[visual] = nil
+	state.paints[visual] = nil
+end
+
+function ClientAssets.waitMesh(state: any, waiter: any)
+	state.meshWaiters[waiter] = true
+end
+
+function ClientAssets.waitColor(state: any, waiter: any)
+	state.colorWaiters[waiter] = true
+end
+
+function ClientAssets.takeMeshWaiters(state: any): { any }
+	local list = {}
+	for waiter in state.meshWaiters do
+		table.insert(list, waiter)
+	end
+	state.meshWaiters = {}
+	return list
+end
+
+function ClientAssets.takeColorWaiters(state: any): { any }
+	local list = {}
+	for waiter in state.colorWaiters do
+		table.insert(list, waiter)
+	end
+	state.colorWaiters = {}
+	return list
+end
+
+function ClientAssets.dropWaiter(state: any, waiter: any)
+	state.meshWaiters[waiter] = nil
+	state.colorWaiters[waiter] = nil
 end
 
 local function beginSlot(
@@ -116,15 +163,22 @@ function ClientAssets.beginPaint(state: any, key: any, now: number?): string
 	return "start"
 end
 
-function ClientAssets.commitPaint(state: any, key: any)
-	local paint = state.paints[key] or { tries = 1 }
+function ClientAssets.commitPaint(state: any, key: any): boolean
+	if state.liveVisuals[key] ~= true or state.paints[key] == nil then
+		return false
+	end
+	local paint = state.paints[key]
 	paint.inflight = false
 	paint.done = true
 	paint.error = nil
 	state.paints[key] = paint
+	return true
 end
 
-function ClientAssets.failPaint(state: any, key: any, err: any, now: number?)
+function ClientAssets.failPaint(state: any, key: any, err: any, now: number?): boolean
+	if state.liveVisuals[key] ~= true then
+		return false
+	end
 	local paint = state.paints[key] or { tries = 1 }
 	paint.inflight = false
 	paint.done = false
@@ -133,10 +187,12 @@ function ClientAssets.failPaint(state: any, key: any, err: any, now: number?)
 		paint.coolUntil = (now or 0) + ClientAssets.COOLDOWN
 	end
 	state.paints[key] = paint
+	return true
 end
 
 function ClientAssets.releasePaint(state: any, key: any)
 	state.paints[key] = nil
+	state.liveVisuals[key] = nil
 end
 
 function ClientAssets.paintCount(state: any): number

@@ -320,6 +320,7 @@ do
 		"local HatchVfx, env = ...",
 		'local state, EggPoolsCfg, selectedEggPool, hint = env.state, env.EggPoolsCfg, "starter", env.hint',
 		"local clientHint",
+		"local function inCombat() return false end",
 		"local busyToken, toastToken = 0, 0",
 		"local toast, skipHatchButton, task, fire = env.toast, env.skipButton, env.task, env.fire",
 		"local UDim2 = { fromOffset = function(...) return {...} end }",

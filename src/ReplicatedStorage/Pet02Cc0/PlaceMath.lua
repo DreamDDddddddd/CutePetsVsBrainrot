@@ -17,10 +17,13 @@ PlaceMath.LANE_Z = 0
 -- Model forward is +X. +90 yaw faces -Z (incoming enemies). -90 yaw faces +Z (lobby spawn).
 PlaceMath.COMBAT_YAW = 90
 PlaceMath.LOBBY_YAW = -90
-PlaceMath.CAMERA_Y = 18
-PlaceMath.CAMERA_Z = 60
-PlaceMath.LOOK_Y = 3
-PlaceMath.LOOK_Z = 32
+PlaceMath.CAMERA_Y = 22
+PlaceMath.CAMERA_Z = 62
+PlaceMath.LOOK_Y = 2
+PlaceMath.LOOK_Z = 34
+-- Combat yaw +90 maps local foot X half-span to world X. Measured envelope ≈ 0.461 at scale 1.
+PlaceMath.FOOT_HALF_X = 0.48
+PlaceMath.SPAWN_EDGE_PAD = 0.02
 PlaceMath.FOV_Y = 70
 PlaceMath.ASPECT = 16 / 9
 PlaceMath.FRUSTUM_MARGIN = 0.9
@@ -30,6 +33,20 @@ function PlaceMath.groundY(): number
 end
 
 -- Combat inner slots stand on the Spawn pad (top 1.5). Everything else uses Floor/Lane 0.5.
+-- Shift a combat visual so the scaled foot envelope stays on the Spawn pad.
+function PlaceMath.combatVisualX(slotX: number, scale: number): number
+	local half = PlaceMath.FOOT_HALF_X * scale
+	local limit = 4 - PlaceMath.SPAWN_EDGE_PAD
+	local x = slotX
+	if x + half > limit then
+		x = limit - half
+	end
+	if x - half < -limit then
+		x = -limit + half
+	end
+	return x
+end
+
 function PlaceMath.supportY(x: number, z: number, inCombat: boolean): number
 	if
 		inCombat

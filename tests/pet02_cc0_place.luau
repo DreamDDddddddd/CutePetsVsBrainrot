@@ -218,6 +218,21 @@ end
 if string.find(serverPlace, "PlaceMath.supportY", 1, true) == nil then
 	fail("server must place foxes on the actual support surface")
 end
+for _, scale in { 0.6, 1.0, 1.8 } do
+	for _, slot in { -3.5, 3.5 } do
+		local visualX = PlaceMath.combatVisualX(slot, scale)
+		local half = PlaceMath.FOOT_HALF_X * scale
+		if
+			visualX + half > 4 - PlaceMath.SPAWN_EDGE_PAD + 1e-6
+			or visualX - half < -4 + PlaceMath.SPAWN_EDGE_PAD - 1e-6
+		then
+			fail("scaled inner feet must stay on Spawn, slot=" .. slot .. " scale=" .. scale)
+		end
+	end
+end
+if string.find(clientVisual, "combatVisualX", 1, true) == nil then
+	fail("client must shift large inner foxes onto the spawn pad")
+end
 
 -- A03: combat fox faces -Z; lobby fox faces +Z.
 local cx, cz = PlaceMath.forwardAfterYaw(PlaceMath.combatYaw())
@@ -282,6 +297,7 @@ ClientAssets.commitColor(assets, { id = 1 })
 if ClientAssets.beginColor(assets) ~= "ready" then
 	fail("committed color should be reused")
 end
+ClientAssets.markLive(assets, "fox")
 if ClientAssets.beginPaint(assets, "fox") ~= "start" then
 	fail("paint should start")
 end
@@ -305,8 +321,12 @@ if ClientAssets.beginPaint(assets, "fox", ClientAssets.COOLDOWN + 0.1) ~= "start
 end
 local visualA = { id = "a" }
 local visualB = { id = "b" }
+ClientAssets.markLive(assets, visualA)
+ClientAssets.markLive(assets, visualB)
 ClientAssets.beginPaint(assets, visualA, 0)
-ClientAssets.commitPaint(assets, visualA)
+if ClientAssets.commitPaint(assets, visualA) ~= true then
+	fail("live visual paint commit should succeed")
+end
 if ClientAssets.beginPaint(assets, visualB, 0) ~= "start" then
 	fail("a new visual instance must not inherit another instance paint success")
 end
@@ -327,6 +347,38 @@ if string.find(clientVisual, "visual.Transparency = 1", 1, true) == nil then
 end
 if string.find(clientVisual, "RenderStepped", 1, true) ~= nil then
 	fail("client must not full-sync every render frame")
+end
+if
+	string.find(clientVisual, "waitMesh", 1, true) == nil
+	or string.find(clientVisual, "wakeWaiters", 1, true) == nil
+then
+	fail("shared mesh waiters must be queued and woken")
+end
+if string.find(clientVisual, "armScheduler", 1, true) == nil then
+	fail("cooldown scheduler must retry static hosts")
+end
+if string.find(clientVisual, "owns(host, visual, gen)", 1, true) == nil then
+	fail("async paint must check visual ownership before commit")
+end
+if
+	string.find(clientVisual, "hostConns", 1, true) == nil
+	or string.find(clientVisual, "unbindHost", 1, true) == nil
+then
+	fail("host listeners must bind once and unbind on removal")
+end
+ClientAssets.releasePaint(assets, visualA)
+if ClientAssets.commitPaint(assets, visualA) ~= false then
+	fail("late commit after release must not recreate paint state")
+end
+if ClientAssets.failPaint(assets, visualA, "late", 0) ~= false then
+	fail("late fail after release must not recreate paint state")
+end
+local waitState = ClientAssets.new()
+ClientAssets.waitMesh(waitState, "H2")
+ClientAssets.waitMesh(waitState, "H3")
+local woken = ClientAssets.takeMeshWaiters(waitState)
+if #woken ~= 2 then
+	fail("mesh completion must wake every waiter")
 end
 
 -- A06: fox height follows host SizeTiers scale; nameplate sits above the scaled fox.
@@ -368,6 +420,18 @@ local mustSee = {
 	{ 3.5, 3.3, 18 },
 	{ 0, 0.5, 0 },
 	{ 0, 1.3, -28 },
+	{ -22, 0.5, 50 },
+	{ 22, 0.5, 50 },
+	{ -22, 0.5, -50 },
+	{ 22, 0.5, -50 },
+	{ -6, 0, 50 },
+	{ 6, 0, 50 },
+	{ -6, 0, 46 },
+	{ 6, 0, 46 },
+	{ -6, 6, 46 },
+	{ 6, 6, 46 },
+	{ -6, 6, 50 },
+	{ 6, 6, 50 },
 }
 for _, point in mustSee do
 	if not PlaceMath.inFrustum(camX, camY, camZ, lookX, lookY, lookZ, point[1], point[2], point[3]) then
@@ -379,8 +443,11 @@ if PlaceMath.inFrustum(0, 18, 56, 0, 3, 14, 0, 3, 48) then
 	fail("legacy camera must still fail the base frustum check")
 end
 local lobbyCam = fs.readFile("src/Client/Lobby.client.lua")
-if string.find(lobbyCam, "focus[3] + 60", 1, true) == nil then
+if string.find(lobbyCam, "focus[3] + 62", 1, true) == nil then
 	fail("Lobby camera Z must use the frustum-checked pose")
+end
+if PlaceMath.inFrustum(0, 18, 60, 0, 3, 32, 22, 0.5, 50) then
+	fail("previous camera must still miss the lane near corner")
 end
 
 -- A08 / N04: combat log keeps real combat lines, drops lobby lines, and uses this match only.
@@ -430,6 +497,19 @@ if string.find(lobbyCam, "clientHint = nil", 1, true) == nil then
 end
 if string.find(lobbyCam, "LOOK-F11", 1, true) == nil then
 	fail("combat must isolate the top egg-pool hint")
+end
+if string.find(lobbyCam, "not inCombat()", 1, true) == nil then
+	fail("delayed hatch timeout must not write combat hints")
+end
+local netSrc = fs.readFile("src/Server/Net.lua")
+if string.find(netSrc, "previousCombatLog", 1, true) == nil then
+	fail("rejected StartMatch must restore the live combat log")
+end
+if string.find(serverPlace, "restoreNameplate", 1, true) == nil then
+	fail("leaving fox overlay must restore nameplate offsets")
+end
+if string.find(serverPlace, "ChildAdded", 1, true) == nil then
+	fail("late nameplates must be aligned")
 end
 
 print("PASS pet02 cc0 place bake")

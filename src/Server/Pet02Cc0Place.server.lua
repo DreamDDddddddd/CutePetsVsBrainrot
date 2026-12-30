@@ -24,16 +24,56 @@ local function hostScale(host: any, kind: string): number
 	return PlaceMath.scaleFromHost(kind, host.Size.Y)
 end
 
-local function alignNameplate(host: any, scale: number, groundY: number)
+local function findBoard(host: any): any
 	local board = host:FindFirstChild("SlotLabel")
 	if board == nil then
 		board = host:FindFirstChildOfClass("BillboardGui")
 	end
 	if board and board:IsA("BillboardGui") then
-		local offset = PlaceMath.nameplateOffset(host.Position.Y, scale, groundY)
-		board.StudsOffset = Vector3.zero
-		board.StudsOffsetWorldSpace = Vector3.new(0, offset, 0)
+		return board
 	end
+	return nil
+end
+
+local function alignNameplate(host: any, scale: number, groundY: number)
+	local board = findBoard(host)
+	if board == nil then
+		return
+	end
+	if host:GetAttribute("Pet02Cc0NameSaved") ~= true then
+		host:SetAttribute("Pet02Cc0NameSaved", true)
+		local studs = board.StudsOffset
+		local world = board.StudsOffsetWorldSpace
+		host:SetAttribute("Pet02Cc0StudsX", studs.X)
+		host:SetAttribute("Pet02Cc0StudsY", studs.Y)
+		host:SetAttribute("Pet02Cc0StudsZ", studs.Z)
+		host:SetAttribute("Pet02Cc0WorldX", world.X)
+		host:SetAttribute("Pet02Cc0WorldY", world.Y)
+		host:SetAttribute("Pet02Cc0WorldZ", world.Z)
+	end
+	local offset = PlaceMath.nameplateOffset(host.Position.Y, scale, groundY)
+	board.StudsOffset = Vector3.zero
+	board.StudsOffsetWorldSpace = Vector3.new(0, offset, 0)
+end
+
+local function restoreNameplate(host: any)
+	if host:GetAttribute("Pet02Cc0NameSaved") ~= true then
+		return
+	end
+	local board = findBoard(host)
+	if board ~= nil then
+		board.StudsOffset = Vector3.new(
+			host:GetAttribute("Pet02Cc0StudsX") or 0,
+			host:GetAttribute("Pet02Cc0StudsY") or 0,
+			host:GetAttribute("Pet02Cc0StudsZ") or 0
+		)
+		board.StudsOffsetWorldSpace = Vector3.new(
+			host:GetAttribute("Pet02Cc0WorldX") or 0,
+			host:GetAttribute("Pet02Cc0WorldY") or 0,
+			host:GetAttribute("Pet02Cc0WorldZ") or 0
+		)
+	end
+	host:SetAttribute("Pet02Cc0NameSaved", false)
 end
 
 local function markHost(host: any, scale: number, yaw: number, groundY: number)
@@ -44,6 +84,18 @@ local function markHost(host: any, scale: number, yaw: number, groundY: number)
 	host:SetAttribute("Pet02Cc0GroundY", groundY)
 	CollectionService:AddTag(host, HOST_TAG)
 	alignNameplate(host, scale, groundY)
+	if host:GetAttribute("Pet02Cc0ChildHook") ~= true then
+		host:SetAttribute("Pet02Cc0ChildHook", true)
+		host.ChildAdded:Connect(function()
+			if host:GetAttribute("Pet02Cc0Active") == true then
+				local scaleNow = host:GetAttribute("Pet02Cc0Scale")
+				local groundNow = host:GetAttribute("Pet02Cc0GroundY")
+				if type(scaleNow) == "number" and type(groundNow) == "number" then
+					alignNameplate(host, scaleNow, groundNow)
+				end
+			end
+		end)
+	end
 	activeHosts[host] = true
 end
 
@@ -51,6 +103,7 @@ local function clearHost(host: any, inCombat: boolean)
 	if host ~= nil and host.Parent ~= nil then
 		CollectionService:RemoveTag(host, HOST_TAG)
 		HostVis.releaseHost(host, inCombat)
+		restoreNameplate(host)
 	elseif host ~= nil then
 		host:SetAttribute("Pet02Cc0Active", false)
 		host:SetAttribute("Pet02Cc0HostHidden", false)

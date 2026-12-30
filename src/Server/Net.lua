@@ -276,9 +276,12 @@ function Net.attach(deps: any)
 		local levelId = if type(payload) == "table" then textId(payload.level_id or payload.levelId) else nil
 		local depsForMatch = matchDeps(profile)
 		depsForMatch.levelId = levelId
+		local previousCombatLog = profile.combatLog
 		ProfileFactory.beginCombatLog(profile)
 		local ok, reason = WaveRunner.start(player, profile, depsForMatch)
 		if not ok then
+			-- Rejected starts, including a duplicate StartMatch, must keep the live match log.
+			profile.combatLog = previousCombatLog
 			fail(profile, reason)
 		else
 			local resolved = if type(levelId) == "string" and levelId ~= "" then levelId else "map_01"

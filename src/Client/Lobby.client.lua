@@ -816,13 +816,17 @@ local eggHatchButton = button(eggBody, "抽日常蛋（10 蛋币）", nextOrder(
 	-- EG-07: instant tip before remote when tokens obviously short.
 	if state ~= nil and type(state.eggTokens) == "number" and state.eggTokens < cost then
 		HatchVfx.noteBlocked("not_enough_tokens")
-		clientHint = "蛋币不够"
-		hint.Text = clientHint
+		if not inCombat() then
+			clientHint = "蛋币不够"
+			hint.Text = clientHint
+		end
 		return
 	end
 	if not HatchVfx.tryBegin() then
-		clientHint = "抽蛋太快了，请稍候"
-		hint.Text = clientHint
+		if not inCombat() then
+			clientHint = "抽蛋太快了，请稍候"
+			hint.Text = clientHint
+		end
 		return
 	end
 	clientHint = nil
@@ -837,7 +841,7 @@ local eggHatchButton = button(eggBody, "抽日常蛋（10 蛋币）", nextOrder(
 		if busyToken == token then
 			busyToken += 1
 			local line = HatchVfx.failTimeout()
-			if line ~= nil then
+			if line ~= nil and not inCombat() then
 				clientHint = line
 				hint.Text = line
 			end
@@ -1164,6 +1168,7 @@ do
 			if entry.safeZoneHint then
 				validHintLabel.Text = (entry.cardHint or "") .. " · " .. entry.safeZoneHint
 			end
+			clientHint = nil
 			fire("StartMatch", { level_id = levelId })
 		end)
 	end
@@ -1216,8 +1221,8 @@ local function applyCamera()
 		-- Sit behind the base (Z=48) so the default view shows the defend target,
 		-- the pet line (Z=18), and the lane where enemies walk in from -Z.
 		camera.CFrame = CFrame.lookAt(
-			Vector3.new(focus[1], focus[2] + 18, focus[3] + 60),
-			Vector3.new(focus[1], focus[2] + 3, focus[3] + 32)
+			Vector3.new(focus[1], focus[2] + 22, focus[3] + 62),
+			Vector3.new(focus[1], focus[2] + 2, focus[3] + 34)
 		)
 	elseif camera.CameraType == Enum.CameraType.Scriptable then
 		camera.CameraType = Enum.CameraType.Custom
@@ -1870,7 +1875,9 @@ remotes:WaitForChild("StatePush").OnClientEvent:Connect(function(payload)
 					HatchVfx.resolveFail()
 					busyToken += 1
 					HatchVfx.endBusy()
-					clientHint = line
+					if not inCombat() then
+						clientHint = line
+					end
 				end
 			elseif claim == "present" then
 				HatchVfx.openLid(nil, nil)
@@ -1896,7 +1903,9 @@ remotes:WaitForChild("StatePush").OnClientEvent:Connect(function(payload)
 			HatchVfx.resolveFail()
 			busyToken += 1
 			HatchVfx.endBusy()
-			clientHint = failLine
+			if not inCombat() then
+				clientHint = failLine
+			end
 		end
 	end
 	-- The tip describes the authoritative state change, so it does not depend on
