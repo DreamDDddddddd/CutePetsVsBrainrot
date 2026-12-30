@@ -32,11 +32,12 @@ local function report(message: string)
 	warn("[Pet02Cc0] " .. message)
 end
 
+local function inWorkspace(host: any): boolean
+	return host ~= nil and host:IsDescendantOf(Workspace) == true
+end
+
 local function hostAlive(host: any, gen: number): boolean
-	if host == nil or host.Parent == nil then
-		return false
-	end
-	if host:IsDescendantOf(Workspace) ~= true then
+	if not inWorkspace(host) then
 		return false
 	end
 	if hostGen[host] ~= gen then
@@ -53,11 +54,12 @@ local function owns(host: any, visual: any, gen: number): boolean
 end
 
 local syncHost: (any) -> ()
+local unbindHost: (any) -> ()
 
 local function hostBound(host: any): boolean
 	return host ~= nil
 		and hostConns[host] ~= nil
-		and host.Parent ~= nil
+		and inWorkspace(host)
 		and CollectionService:HasTag(host, HOST_TAG)
 end
 
@@ -65,8 +67,8 @@ local function wakeWaiters(waiters: { any })
 	for _, host in waiters do
 		local bound = host ~= nil and hostConns[host] ~= nil
 		local tagged = host ~= nil and CollectionService:HasTag(host, HOST_TAG)
-		local parented = host ~= nil and host.Parent ~= nil
-		if ClientAssets.shouldWakeHost(bound, tagged, parented) then
+		local inTree = inWorkspace(host)
+		if ClientAssets.shouldWakeHost(bound, tagged, inTree) then
 			syncHost(host)
 		end
 	end
@@ -80,7 +82,9 @@ local function armScheduler()
 	task.delay(ClientAssets.COOLDOWN, function()
 		schedulerArmed = false
 		for host in hostConns do
-			if host.Parent ~= nil and host:GetAttribute("Pet02Cc0Active") == true then
+			if not inWorkspace(host) then
+				unbindHost(host)
+			elseif host:GetAttribute("Pet02Cc0Active") == true then
 				local visual = visuals[host]
 				if visual == nil or visual.Transparency >= 1 then
 					syncHost(host)
@@ -311,7 +315,7 @@ syncHost = function(host: any)
 	if not hostBound(host) then
 		return
 	end
-	if host:GetAttribute("Pet02Cc0Active") ~= true or host.Parent == nil then
+	if host:GetAttribute("Pet02Cc0Active") ~= true or not inWorkspace(host) then
 		destroyVisual(host)
 		return
 	end
@@ -369,7 +373,7 @@ syncHost = function(host: any)
 	end
 end
 
-local function unbindHost(host: any)
+unbindHost = function(host: any)
 	local conns = hostConns[host]
 	if conns then
 		for _, conn in conns do
@@ -384,7 +388,7 @@ local function unbindHost(host: any)
 end
 
 local function bindHost(host: any)
-	if host == nil or host.Parent == nil or not CollectionService:HasTag(host, HOST_TAG) then
+	if not inWorkspace(host) or not CollectionService:HasTag(host, HOST_TAG) then
 		return
 	end
 	if not host:IsA("BasePart") then
@@ -440,15 +444,28 @@ local function bindHost(host: any)
 			unbindHost(host)
 		end)
 	)
+	table.insert(
+		conns,
+		host.AncestryChanged:Connect(function()
+			if not inWorkspace(host) then
+				unbindHost(host)
+			end
+		end)
+	)
 	hostConns[host] = conns
 	syncHost(host)
 end
 
 CollectionService:GetInstanceAddedSignal(HOST_TAG):Connect(bindHost)
 CollectionService:GetInstanceRemovedSignal(HOST_TAG):Connect(unbindHost)
+Workspace.DescendantAdded:Connect(function(inst)
+	if inst:IsA("BasePart") and CollectionService:HasTag(inst, HOST_TAG) then
+		bindHost(inst)
+	end
+end)
 
 for _, host in CollectionService:GetTagged(HOST_TAG) do
-	if host ~= nil and host.Parent ~= nil and CollectionService:HasTag(host, HOST_TAG) then
+	if inWorkspace(host) and CollectionService:HasTag(host, HOST_TAG) then
 		bindHost(host)
 	end
 end

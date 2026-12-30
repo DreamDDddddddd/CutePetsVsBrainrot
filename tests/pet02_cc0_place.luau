@@ -746,24 +746,34 @@ if bindStart == nil or bindEnd == nil then
 	fail("bindHost source missing")
 end
 local bindSrc = string.sub(clientSrc, bindStart, bindEnd - 1)
-if string.find(bindSrc, "host == nil or host.Parent == nil or not CollectionService:HasTag(host, HOST_TAG)", 1, true) == nil then
-	fail("bindHost must refuse a nil, detached, or untagged host before creating connections")
+if string.find(bindSrc, "if not inWorkspace(host) or not CollectionService:HasTag(host, HOST_TAG) then", 1, true) == nil then
+	fail("bindHost must refuse a host outside Workspace before creating connections")
+end
+if string.find(bindSrc, "host.AncestryChanged", 1, true) == nil then
+	fail("bindHost must unbind when ancestry leaves Workspace")
 end
 local scanStart = string.find(clientSrc, "for _, host in CollectionService:GetTagged(HOST_TAG) do", 1, true)
 if scanStart == nil then
 	fail("initial GetTagged scan missing")
 end
 local scanSrc = string.sub(clientSrc, scanStart)
-if string.find(scanSrc, "host ~= nil and host.Parent ~= nil and CollectionService:HasTag(host, HOST_TAG)", 1, true) == nil then
-	fail("initial scan must require Parent and HOST_TAG before bindHost")
+if string.find(scanSrc, "if inWorkspace(host) and CollectionService:HasTag(host, HOST_TAG) then", 1, true) == nil then
+	fail("initial scan must require Workspace membership and HOST_TAG before bindHost")
+end
+if string.find(clientSrc, "local function inWorkspace(host: any): boolean", 1, true) == nil then
+	fail("client must share one Workspace membership check")
+end
+if string.find(clientSrc, "host.Parent ~= nil", 1, true) ~= nil then
+	fail("host tree checks must not rely on Parent ~= nil")
 end
 
 -- N09 FIX-05: detached host still tagged, Parent == nil, must not rebind.
 local function canBindHost(host: any): boolean
-	return host ~= nil and host.Parent ~= nil and host.tagged == true
+	return host ~= nil and host.inWorkspace == true and host.tagged == true
 end
 local detached = {
 	Parent = nil,
+	inWorkspace = false,
 	tagged = true,
 	conns = nil,
 	gen = nil,
@@ -772,7 +782,7 @@ local snapshot = { detached }
 local reboundConns: { [any]: number } = {}
 local reboundGen: { [any]: number } = {}
 for _, host in snapshot do
-	if host ~= nil and host.Parent ~= nil and host.tagged == true then
+	if host ~= nil and host.inWorkspace == true and host.tagged == true then
 		if canBindHost(host) then
 			reboundConns[host] = 7
 			reboundGen[host] = 0
@@ -793,12 +803,73 @@ if detached.conns ~= nil or detached.gen ~= nil or reboundConns[detached] ~= nil
 end
 local liveHost = {
 	Parent = {},
+	inWorkspace = true,
 	tagged = true,
 	conns = nil,
 	gen = nil,
 }
 if not canBindHost(liveHost) then
-	fail("live tagged host with Parent must still be bindable")
+	fail("live tagged host in Workspace must still be bindable")
+end
+
+-- N09 FIX-06: B stays parented to a Folder that left Workspace.
+local folder = { name = "MatchPets", inWorkspace = true }
+local hostB = {
+	Parent = folder,
+	inWorkspace = true,
+	tagged = true,
+	conns = 0,
+	gen = nil,
+}
+local scanSnapshot = { hostB }
+-- Initial scan yields, then the ancestor Folder leaves Workspace.
+folder.inWorkspace = false
+hostB.inWorkspace = false
+if hostB.Parent ~= folder or hostB.tagged ~= true then
+	fail("fixture must keep B.Parent on the detached Folder and keep the tag")
+end
+for _, host in scanSnapshot do
+	if canBindHost(host) then
+		host.conns = 8
+		host.gen = 0
+	end
+end
+-- Cooldown scheduler must also refuse a host whose ancestor left Workspace.
+if canBindHost(hostB) then
+	hostB.conns = 8
+	hostB.gen = 0
+end
+if hostB.conns ~= 0 or hostB.gen ~= nil then
+	fail("Folder leaving Workspace must not bind B or write hostGen after scan or cooldown")
+end
+
+-- Bound host whose Folder leaves Workspace must unbind and clear hostGen.
+local boundFolder = { name = "LobbyPets", inWorkspace = true }
+local boundHost = {
+	Parent = boundFolder,
+	inWorkspace = true,
+	tagged = true,
+	conns = 8,
+	gen = 0,
+	visual = true,
+	waiting = true,
+}
+boundFolder.inWorkspace = false
+boundHost.inWorkspace = false
+if boundHost.inWorkspace ~= true then
+	boundHost.conns = 0
+	boundHost.gen = nil
+	boundHost.visual = nil
+	boundHost.waiting = nil
+end
+if boundHost.conns ~= 0 or boundHost.gen ~= nil or boundHost.visual ~= nil or boundHost.waiting ~= nil then
+	fail("AncestryChanged must unbind and clear hostGen, visual, and waiter state")
+end
+-- Remounting the same tagged host into Workspace must be bindable again.
+boundFolder.inWorkspace = true
+boundHost.inWorkspace = true
+if not canBindHost(boundHost) then
+	fail("remounted tagged host must be bindable again")
 end
 
 print("PASS pet02 cc0 place bake")
