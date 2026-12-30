@@ -384,10 +384,10 @@ local function unbindHost(host: any)
 end
 
 local function bindHost(host: any)
-	if not host:IsA("BasePart") then
+	if host == nil or host.Parent == nil or not CollectionService:HasTag(host, HOST_TAG) then
 		return
 	end
-	if not CollectionService:HasTag(host, HOST_TAG) then
+	if not host:IsA("BasePart") then
 		return
 	end
 	if hostConns[host] ~= nil then
@@ -448,7 +448,7 @@ CollectionService:GetInstanceAddedSignal(HOST_TAG):Connect(bindHost)
 CollectionService:GetInstanceRemovedSignal(HOST_TAG):Connect(unbindHost)
 
 for _, host in CollectionService:GetTagged(HOST_TAG) do
-	if CollectionService:HasTag(host, HOST_TAG) and (hostConns[host] == nil or hostBound(host)) then
+	if host ~= nil and host.Parent ~= nil and CollectionService:HasTag(host, HOST_TAG) then
 		bindHost(host)
 	end
 end

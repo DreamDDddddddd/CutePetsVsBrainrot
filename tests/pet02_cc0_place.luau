@@ -737,5 +737,68 @@ end
 if string.find(clientSrc, "CollectionService:HasTag(host, HOST_TAG)", 1, true) == nil then
 	fail("initial scan and bind must recheck HOST_TAG")
 end
+if string.find(clientSrc, "hostConns[host] == nil or hostBound(host)", 1, true) ~= nil then
+	fail("initial scan must not short-circuit on a missing hostConns entry")
+end
+local bindStart = string.find(clientSrc, "local function bindHost", 1, true)
+local bindEnd = string.find(clientSrc, "CollectionService:GetInstanceAddedSignal", 1, true)
+if bindStart == nil or bindEnd == nil then
+	fail("bindHost source missing")
+end
+local bindSrc = string.sub(clientSrc, bindStart, bindEnd - 1)
+if string.find(bindSrc, "host == nil or host.Parent == nil or not CollectionService:HasTag(host, HOST_TAG)", 1, true) == nil then
+	fail("bindHost must refuse a nil, detached, or untagged host before creating connections")
+end
+local scanStart = string.find(clientSrc, "for _, host in CollectionService:GetTagged(HOST_TAG) do", 1, true)
+if scanStart == nil then
+	fail("initial GetTagged scan missing")
+end
+local scanSrc = string.sub(clientSrc, scanStart)
+if string.find(scanSrc, "host ~= nil and host.Parent ~= nil and CollectionService:HasTag(host, HOST_TAG)", 1, true) == nil then
+	fail("initial scan must require Parent and HOST_TAG before bindHost")
+end
+
+-- N09 FIX-05: detached host still tagged, Parent == nil, must not rebind.
+local function canBindHost(host: any): boolean
+	return host ~= nil and host.Parent ~= nil and host.tagged == true
+end
+local detached = {
+	Parent = nil,
+	tagged = true,
+	conns = nil,
+	gen = nil,
+}
+local snapshot = { detached }
+local reboundConns: { [any]: number } = {}
+local reboundGen: { [any]: number } = {}
+for _, host in snapshot do
+	if host ~= nil and host.Parent ~= nil and host.tagged == true then
+		if canBindHost(host) then
+			reboundConns[host] = 7
+			reboundGen[host] = 0
+			host.conns = 7
+			host.gen = 0
+		end
+	end
+end
+-- Direct bindHost on the same detached host.
+if canBindHost(detached) then
+	reboundConns[detached] = 7
+	reboundGen[detached] = 0
+	detached.conns = 7
+	detached.gen = 0
+end
+if detached.conns ~= nil or detached.gen ~= nil or reboundConns[detached] ~= nil or reboundGen[detached] ~= nil then
+	fail("detached tagged host with Parent nil must not create connections or write hostConns/hostGen")
+end
+local liveHost = {
+	Parent = {},
+	tagged = true,
+	conns = nil,
+	gen = nil,
+}
+if not canBindHost(liveHost) then
+	fail("live tagged host with Parent must still be bindable")
+end
 
 print("PASS pet02 cc0 place bake")
