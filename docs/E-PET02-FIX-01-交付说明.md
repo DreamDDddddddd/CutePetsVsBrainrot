@@ -2,6 +2,7 @@
 
 - 日期：2026-12-30
 - 分支：`cursor/pet02-cc0-place-3cc3`
+- 提交：`25b2972589bf4837869ec3b974eebccb5e19cb41`
 - 草稿 PR：https://cursor.com/codebase/hanchen-ding/CutePetsVsBrainrot/pull/14 （保持 draft，未合并）
 - 结论：A01–A08 已在同一分支一次修完。A09 / A10 未动。这不是 Studio Play 通过。
 
